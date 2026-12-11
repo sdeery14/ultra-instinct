@@ -1,6 +1,6 @@
 # Ultra Instinct — RFC v0.1
 
-- Status: Proposed; not accepted
+- Status: Superseded by [RFC v0.2](Ultra-Instinct-RFC-v0.2.md); kept for history
 - Date: 2026-12-11
 - Scope: Product definition, research questions and evaluation design
 
