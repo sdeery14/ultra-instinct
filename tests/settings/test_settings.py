@@ -134,7 +134,7 @@ def test_an_amount_that_is_not_a_number_is_refused(tmp_path: Path, written: Any)
         tmp_path, put("budget", "monthly_limit", value=written)
     )
     where = ("price_table", "models", "claude-sonnet-5-5", "input")
-    assert ".".join(where) in refused(tmp_path, put(*where, value=written))
+    assert "price_table.models.<model>.input" in refused(tmp_path, put(*where, value=written))
 
 
 def test_the_environment_variable_can_point_at_another_directory(
@@ -379,6 +379,55 @@ def test_a_secret_as_an_unknown_key_or_a_model_name_is_not_echoed(tmp_path: Path
         data["price_table"]["models"]["claude-fable-" + PASTED_KEY] = {"input": 1, "output": 1}
 
     assert PASTED_KEY not in refused(tmp_path, priced)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ("price_table", "models"),
+        (),
+        ("provider",),
+        ("synthesis",),
+        ("prompt_fields",),
+        ("budget",),
+        ("real_data",),
+        ("screening",),
+    ],
+)
+def test_a_secret_used_as_a_key_is_not_echoed(tmp_path: Path, path: tuple[str, ...]) -> None:
+    # A key name is text from the file too, and it appears in the path of a problem.
+    def change(data: dict[str, Any]) -> None:
+        target = data
+        for key in path:
+            target = target[key]
+        target[PASTED_KEY] = {"input": "invalid", "output": 1}
+
+    with pytest.raises(SettingsError) as caught:
+        load_changed(tmp_path, change)
+    message = str(caught.value)
+    assert PASTED_KEY not in message
+    expected = "price_table.models.<model>.input" if path else "<key not shown>"
+    if path != ("price_table", "models"):
+        expected = ".".join([*path, "<key not shown>"])
+    assert expected in message
+
+
+def test_a_model_name_is_never_part_of_a_refusal(tmp_path: Path) -> None:
+    where = ("price_table", "models", "claude-sonnet-5-5", "output")
+    message = refused(tmp_path, put(*where, value="invalid"))
+    assert "price_table.models.<model>.output" in message
+    assert "claude-sonnet-5-5" not in message
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["Recipients", "api-key", "key2", "a" * 25, "with space", "0start", "ünïcode", ""],
+)
+def test_a_key_that_is_not_shaped_like_a_real_one_is_not_shown(tmp_path: Path, key: str) -> None:
+    message = refused(tmp_path, put("provider", key, value="x"))
+    assert "provider.<key not shown>" in message
+    if key:
+        assert key not in message
 
 
 @pytest.mark.parametrize(

@@ -9,6 +9,7 @@ written form, not from a binary float. The pattern is AI Briefing's ``llm/config
 """
 
 import os
+import re
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
@@ -238,18 +239,42 @@ def config_directory() -> Path:
     return Path(override) if override else Path(__file__).resolve().parents[2] / "config"
 
 
+_PLAIN_KEY = re.compile(r"[a-z][a-z_]{0,23}")
+
+
+def _where(loc: tuple[int | str, ...]) -> str:
+    """The dotted path of a problem, with nothing in it that was copied from the file.
+
+    A path is made of key names, and a key name is text from the file too. A model name
+    under ``price_table.models`` is replaced by a placeholder. Any other key is shown only
+    if it is short and made of lower-case letters and underscores, as every real key is;
+    anything else, such as a key pasted into the wrong place, is not repeated.
+    """
+    parts: list[str] = []
+    for index, part in enumerate(loc):
+        if isinstance(part, int):
+            parts.append(str(part))
+        elif loc[:index] == ("price_table", "models"):
+            parts.append("<model>")
+        elif _PLAIN_KEY.fullmatch(part):
+            parts.append(part)
+        else:
+            parts.append("<key not shown>")
+    return ".".join(parts) or "(the file)"
+
+
 def _describe(error: ValidationError) -> str:
     """One line per problem, naming the key. Never echoes a value from the file.
 
     Pydantic's own messages describe the expected type and do not quote the input, and
     ``include_input=False`` leaves the input out. The validators in this module raise
-    messages that contain no value either; a test holds every refusal to that.
+    messages that contain no value either, and :func:`_where` keeps file text out of the
+    path. A test holds every refusal to that.
     """
-    lines = []
-    for problem in error.errors(include_input=False, include_url=False):
-        where = ".".join(str(part) for part in problem["loc"]) or "(the file)"
-        lines.append(f"{where}: {problem['msg']}")
-    return "; ".join(lines)
+    return "; ".join(
+        f"{_where(problem['loc'])}: {problem['msg']}"
+        for problem in error.errors(include_input=False, include_url=False)
+    )
 
 
 def load_settings(path: str | os.PathLike[str] | None = None) -> Settings:
