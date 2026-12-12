@@ -9,7 +9,11 @@ description = "An open-source, always-on AI agent. First release: an integrated 
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+  "pydantic>=2.9", # typed, validated settings and records
+  "pyyaml>=6.0",   # reads config/*.yaml
+  "tzdata>=2024.1", # time zone data, for hosts and images that ship none
+]
 
 [project.scripts]
 ultra-instinct = "ultra_instinct.cli:main"
@@ -23,6 +27,7 @@ dev = [
   "ruff>=0.8",
   "mypy>=1.13",
   "pytest>=8.3",
+  "types-pyyaml>=6.0",
 ]
 
 [tool.uv]
