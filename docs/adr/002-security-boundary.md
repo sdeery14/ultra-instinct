@@ -1,6 +1,6 @@
 # ADR 002 — Security boundary and the AI Briefing exception
 
-- Status: Proposed (accepted when this pull request is merged by the owner)
+- Status: Accepted by the owner on 2026-12-11 (pull request #9, merged 2026-12-12 01:31 UTC)
 - Date: 2026-12-11
 - Implements: RFC v0.2 sections 6 and 7.1; owner decisions D4, D9, D10 and D11
 
