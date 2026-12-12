@@ -1,6 +1,6 @@
-# There is no application package yet. M0 issue 0.1 adds src/ultra_instinct and its
-# command; each later issue adds the runtime dependencies it needs. Until then, linting,
-# type checking and tests cover the repository's own tooling (scripts/ and tests/).
+# The application package is src/ultra_instinct. It is a command-line skeleton so far; each
+# later issue adds the runtime dependencies it needs. Linting, type checking and tests cover
+# the package and the repository's own tooling (scripts/ and tests/).
 
 [project]
 name = "ultra-instinct"
@@ -11,6 +11,13 @@ license = "MIT"
 requires-python = ">=3.12"
 dependencies = []
 
+[project.scripts]
+ultra-instinct = "ultra_instinct.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.9.9,<0.10"]
+build-backend = "uv_build"
+
 [dependency-groups]
 dev = [
   "ruff>=0.8",
@@ -19,8 +26,6 @@ dev = [
 ]
 
 [tool.uv]
-# No package to build yet (M0 issue 0.1 changes this).
-package = false
 # Do not resolve to releases newer than this date. Raising it is a dependency change.
 exclude-newer = "2026-11-07T00:00:00Z"
 
@@ -78,7 +83,7 @@ known-first-party = [
 # ---------------------------------------------------------------------------
 [tool.mypy]
 python_version = "3.12"
-files = ["scripts", "tests"]
+files = ["src", "scripts", "tests"]
 mypy_path = ["scripts"]
 strict = true
 warn_unreachable = true
