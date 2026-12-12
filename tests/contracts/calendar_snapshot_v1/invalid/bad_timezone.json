@@ -1,0 +1,25 @@
+{
+  "schema_version": "calendar_snapshot.v1",
+  "generated_at": "2026-12-14T11:00:00Z",
+  "timezone": "New York time",
+  "window_start": "2026-12-14",
+  "window_end": "2026-12-16",
+  "events": [
+    {
+      "event_id": "e1",
+      "title": "Example planning meeting",
+      "start": "2026-12-14T15:00:00Z",
+      "end": "2026-12-14T16:00:00Z",
+      "all_day": false,
+      "calendar_label": "Personal"
+    },
+    {
+      "event_id": "e2",
+      "title": "Example day off",
+      "start": "2026-12-15",
+      "end": "2026-12-16",
+      "all_day": true,
+      "calendar_label": "Personal"
+    }
+  ]
+}

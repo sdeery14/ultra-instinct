@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/sdeery14/ultra-instinct/schemas/calendar_snapshot.v1.schema.json",
+  "title": "calendar_snapshot.v1",
+  "description": "The calendar snapshot Home Assistant writes before a run and Ultra Instinct reads (ADR-004). It carries the least that the briefing needs: for each event a title, its times, whether it lasts all day, and a calendar label. Descriptions, attendees and locations are not part of the contract. Every string is untrusted text. A validator must assert the date and date-time formats, not only the patterns: a pattern cannot tell that 31 February is not a date.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "timezone",
+    "window_start",
+    "window_end",
+    "events"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "calendar_snapshot.v1"
+    },
+    "generated_at": {
+      "$ref": "#/$defs/instant",
+      "description": "When the snapshot was written, in UTC. A reader uses the snapshot only if this is today in the stated time zone."
+    },
+    "timezone": {
+      "description": "An IANA time zone name, for example America/New_York.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$"
+    },
+    "window_start": {
+      "$ref": "#/$defs/local_date",
+      "description": "The first local date the snapshot covers."
+    },
+    "window_end": {
+      "$ref": "#/$defs/local_date",
+      "description": "The last local date the snapshot covers."
+    },
+    "events": {
+      "description": "Events that overlap the window, in start order.",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "$ref": "#/$defs/event"
+      }
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "local_date": {
+      "type": "string",
+      "format": "date",
+      "maxLength": 10,
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+    },
+    "instant": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 27,
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,6})?Z$"
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "title",
+        "start",
+        "end",
+        "all_day",
+        "calendar_label"
+      ],
+      "properties": {
+        "event_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "The event's title. Untrusted text: anyone can send an invitation."
+        },
+        "start": {
+          "description": "A date for an all-day event; otherwise an instant in UTC.",
+          "type": "string",
+          "maxLength": 27
+        },
+        "end": {
+          "description": "For an all-day event, the day after its last day; otherwise an instant in UTC.",
+          "type": "string",
+          "maxLength": 27
+        },
+        "all_day": {
+          "type": "boolean"
+        },
+        "calendar_label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A short label for the calendar the event is on, chosen by the writer. Not an account or an address."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "all_day": {
+                "const": true
+              }
+            },
+            "required": [
+              "all_day"
+            ]
+          },
+          "then": {
+            "properties": {
+              "start": {
+                "$ref": "#/$defs/local_date"
+              },
+              "end": {
+                "$ref": "#/$defs/local_date"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "start": {
+                "$ref": "#/$defs/instant"
+              },
+              "end": {
+                "$ref": "#/$defs/instant"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
