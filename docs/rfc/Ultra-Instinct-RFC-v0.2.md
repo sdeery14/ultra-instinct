@@ -1,6 +1,6 @@
 # Ultra Instinct — RFC v0.2
 
-- Status: Proposed; not accepted
+- Status: Accepted by the owner on 2026-12-11
 - Date: 2026-12-11
 - Supersedes: [RFC v0.1](Ultra-Instinct-RFC-v0.1.md)
 - Evidence: [initial research](../research/2026-12-11-initial-research.md), [review of v0.1](../research/2026-12-11-rfc-v0.1-review.md), [follow-up research](../research/2026-12-11-screening-calendar-data-handling.md)
@@ -339,6 +339,8 @@ If the attacks rarely succeed even with no screening, the evaluation cannot show
 
 This RFC selects no model and no threshold.
 
+At acceptance the owner confirmed the provisional values above as starting points, to be finalised in the criteria ADR using development data before the held-out results are examined.
+
 ## 8. Commercial experimentation
 
 This track runs in parallel with development and starts once this RFC is accepted.
@@ -440,5 +442,7 @@ Secrets are supplied through the environment. Local state is ignored by git. Pub
 - The owner accepts the residual risks in section 6.4 as revised. (D11, with R6, R8 and R9 rewritten as required.)
 - An independent reviewer has examined the security, evaluation and integration sections, and its findings are resolved.
 - Open uncertainties are assigned to M0.
+
+**Accepted.** The owner accepted this RFC on 2026-12-11 after three rounds of independent review, the last with no findings.
 
 Accepting this RFC authorises M0 and the commercial track only. It does not authorise changes to sibling repositories, production deployment, or wider data access for any provider.
