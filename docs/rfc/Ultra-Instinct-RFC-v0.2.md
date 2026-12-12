@@ -15,6 +15,15 @@
 - Moves commercial experimentation to a parallel track.
 - Replaces the sequencing and adds a binding deferred list.
 
+### Revisions to v0.2 after review (2026-12-11)
+
+- Owner decisions D8 to D13 added (section 2); the open decisions in section 11 are closed.
+- Provider data handling and risk R6 now state every retention exception, checked against Anthropic's pages (section 6.5).
+- Credentials (R8) and model artifacts (R9) have binding requirements (section 6.2).
+- Quarantined items are named in the briefing but their text and links are hidden by default (section 7.1).
+- Downstream attack success is measured by attacker-goal completion, with benign quotation controls (section 7.3).
+- Classifier selection criteria are fixed before the held-out results are examined, with a defined outcome when no classifier qualifies (section 7.4).
+
 ## 1. Purpose
 
 Ultra Instinct is an open-source, always-on AI agent that reduces the work of repeatedly initiating research, checking changing conditions and assembling context. It is an application for one owner, not an agent framework.
@@ -36,6 +45,12 @@ Ultra Instinct is an open-source, always-on AI agent that reduces the work of re
 | D5 | Commercial agents are initially authorised to read Google Calendar and non-sensitive preferences. Wider access needs owner approval each time. |
 | D6 | A provisional model budget of $15 a month, separate from AI Briefing's. |
 | D7 | Commercial comparisons inform build-versus-buy decisions for each capability. Engineering education and experimentation are independent reasons to continue; better commercial performance does not by itself end the project. |
+| D8 | The long-term aim is one integrated morning briefing delivered through Home Assistant. Useful existing personal content is preserved. The existing email stays in operation during development and transition, and delivery is consolidated once Ultra Instinct is reliable. |
+| D9 | Relevant purchase amounts, available budgets and forecast figures may enter prompts where a recommendation needs them. Credentials, account identifiers and unnecessary transaction detail are excluded. ProjectBudget remains authoritative for affordability. |
+| D10 | The exception to AI Briefing's consumer rule (section 6.3) is approved for proposal to the AI Briefing repository. The Home Assistant consumer restriction is preserved. |
+| D11 | The residual-risk model (section 6.4) is accepted, subject to the requirements now written into sections 6.2, 6.5 and 7.1. |
+| D12 | Owner approval is required for architecture decisions, security boundaries, permissions, deployment configuration and development safeguards. Ordinary implementation changes are eligible for automated merging after independent review and CI. |
+| D13 | Gated, Llama-licensed models are acceptable evaluation candidates. A permissively licensed default is preferred if performance and resource needs are comparable. No classifier is chosen before evaluation. |
 
 ## 3. Goals and non-goals
 
@@ -94,9 +109,11 @@ Home Assistant reads the file, renders the email and sends it.
 | --- | --- | --- |
 | AI Briefing | `latest.json`, validated against `daily_briefing.v1` using the reference consumer's rules | Headline, summary, why it matters, class, confidence, item ID |
 | Google Calendar | To be chosen in M0 (section 11, U1) | Title, start, end, all-day flag. Descriptions, attendees and locations are excluded by default |
-| ProjectBudget | `GET /api/v1/backlog` and `/api/v1/forecast` with a read-only token | Item names, priority order, on-order and unpriced flags, blocked and stale flags. Amounts are included only where a recommendation needs them |
+| ProjectBudget | `GET /api/v1/backlog` and `/api/v1/forecast` with a read-only token | Item names, priority order, on-order and unpriced flags, blocked and stale flags, and the prices, available budget and forecast figures a recommendation needs (D9). No account identifiers or transaction-level records |
 
 The allow-list is configuration under owner control. Every other field stays out of prompts.
+
+The model does not compute affordability. It receives ProjectBudget's own results (what is blocked, what is spendable, when an item is scheduled) and reasons from those.
 
 ### 5.3 Synthesis and output
 
@@ -110,7 +127,13 @@ The allow-list is configuration under owner control. Every other field stays out
 
 Ultra Instinct writes a versioned briefing file. Home Assistant owns recipients, rendering, escaping and sending, as it does for AI Briefing today (AI Briefing ADR-006). Ultra Instinct never sends email and holds no email credential.
 
-Replacing AI Briefing's standalone delivery (D3) happens in stages: first alongside it, then in place of it once the integrated briefing has run reliably. The Home Assistant changes belong to the owner's Home System repository.
+Consolidation into one morning email (D3, D8) happens in stages:
+
+1. The existing Home Assistant email keeps running unchanged while Ultra Instinct is developed.
+2. The integrated briefing is delivered alongside it.
+3. Once the integrated briefing has run reliably, the two are consolidated into one email that keeps the useful existing personal content.
+
+The Home Assistant changes belong to the owner's Home System repository.
 
 ### 5.5 State and memory
 
@@ -157,7 +180,7 @@ Replacing AI Briefing's standalone delivery (D3) happens in stages: first alongs
 Deterministic controls, which hold whatever the model or classifier does:
 
 1. All retrieved content is data. It never changes instructions, permissions or configuration.
-2. Source access is read-only and least-privilege. Credentials are held by code and never placed in a prompt.
+2. Source access is read-only and uses the narrowest credential each source offers. Credentials are held by code and never placed in a prompt. A credential broader than the data it is used for is an exception: it needs a recorded reason in an ADR, a statement of what narrower option was rejected and why, and a compensating measure such as a dedicated low-privilege account.
 3. Collection, validation, delivery and recipient selection are code. The model cannot make a network request, run a command, call a tool, write to any external system or choose a recipient.
 4. Only allow-listed fields enter a prompt (section 5.2).
 5. Model output must validate against a schema and cite known item identifiers. Model text containing a link is rejected. Links come only from collected references and are limited to `http` and `https`.
@@ -165,10 +188,11 @@ Deterministic controls, which hold whatever the model or classifier does:
 7. Preferences, instructions and permissions change only with owner approval.
 8. Private data stays out of the public repository, logs, traces, fixtures and published evaluation results.
 9. The model provider and model are chosen with their data handling recorded (section 6.5).
+10. Dependencies are pinned with hashes. Model files are pinned to a specific revision and verified by checksum before loading. Model files come from the original publisher where one exists; a third-party conversion is used only with its provenance recorded and its outputs checked against the original. Models load from data-only formats (ONNX or safetensors). No model-supplied code is executed: no `trust_remote_code`, no pickle-based weights.
 
 Probabilistic control, in addition:
 
-10. Each untrusted text item is screened for injection before the synthesis context is assembled (section 7).
+11. Each untrusted text item is screened for injection before the synthesis context is assembled (section 7).
 
 ### 6.3 Exception to AI Briefing's consumer rule
 
@@ -181,7 +205,7 @@ This RFC proposes a narrow, documented exception for Ultra Instinct's synthesis 
 - The call has no tools and its output passes the validation in section 6.2.
 - AI Briefing content is still displayed verbatim by code.
 
-The exception is recorded as an ADR in this repository and proposed as an amendment in the AI Briefing repository. No change is made there without the owner's approval.
+The owner has approved proposing this exception (D10). It is recorded as an ADR in this repository and proposed as a pull request in the AI Briefing repository after this RFC is accepted. The Home Assistant consumer restriction is unchanged.
 
 ### 6.4 Accepted residual risks
 
@@ -194,20 +218,35 @@ Tool-less inference, structured output, prompt instructions and classification r
 | R3 | A collected link leads somewhere malicious | Links are restricted to collected references, which include web sources |
 | R4 | The classifier misses an attack | Adaptive attacks defeat published detectors at high rates |
 | R5 | The classifier quarantines legitimate items, weakening the synthesis | False positives, especially on security news |
-| R6 | Private calendar and purchase data is held by the model provider for up to 30 days | Provider retention policy |
+| R6 | Private calendar and purchase data sent in prompts is held by the model provider: normally for up to 30 days, for up to 2 years if the provider's safety systems flag the request, and for as long as law requires. Classification scores for flagged content are kept up to 7 years | Provider retention policy (section 6.5). The application cannot prevent a flag, and security news in a prompt may make one more likely |
 | R7 | The briefing passes through Home Assistant's email service | Existing delivery path |
-| R8 | Credentials on the Pi are broader than needed | For example, a Home Assistant token is not limited to calendars |
-| R9 | Tampered classifier weights or dependencies | Community model exports; third-party packages |
+| R8 | A credential on the Pi grants more than the application uses | Only where no narrower credential exists and the exception is recorded under control 2. This risk does not justify choosing a broad credential for convenience |
+| R9 | A classifier model or dependency is malicious or tampered with at its source | Control 10 detects changes after pinning and prevents code execution from model files. It cannot vouch for what the publisher released |
 | R10 | An attack is split across several items | Per-item screening cannot see it |
 
-Mitigations to be specified in M0: mark model-written notes as such in the email; pin and checksum model files and dependencies; use a dedicated low-privilege account where a broad token is unavoidable.
+Further mitigation to be specified in M0: mark model-written notes as such in the email.
 
 ### 6.5 Provider data handling
 
-- Anthropic API content is not used for training under the Commercial Terms. Plan on retention of up to 30 days.
-- The Fable and Mythos model families require 30-day retention and are not eligible for zero retention by default. V1 uses Haiku, Sonnet or Opus class models.
-- V1 uses plain Messages calls only: no Files API, Batch or hosted code execution.
-- An API key is the documented way to run the application.
+The following was checked against Anthropic's own pages on 2026-12-11 (sources in the follow-up research, section 3.1). It applies to API-key use under the Commercial Terms.
+
+| Topic | What applies |
+| --- | --- |
+| Training | "Anthropic may not train models on Customer Content from Services." Feedback submitted to Anthropic is an exception; the application submits none |
+| Default retention | Anthropic's Privacy Center says API inputs and outputs are deleted "within 30 days of receipt or generation". Its API documentation says content "is not retained by default" except for Covered Models. The two pages differ; this RFC assumes up to 30 days |
+| Safety flags | If automated trust and safety systems flag a request, inputs and outputs may be kept "for up to 2 years" and classification scores "for up to 7 years". This applies to every model and arrangement, including zero data retention |
+| Legal | Data may be kept longer "as required by law" |
+| Covered Models | The Fable 5 and Mythos 5 families require at least 30 days' retention with automated safety review, and zero data retention is not available for them by default. V1 does not use them |
+| Structured output | Prompts and outputs are not stored for this feature, but "the JSON schema is cached, for up to 24 hours". Schemas must contain no private data |
+| Zero data retention | Arranged per organisation through Anthropic sales. Not assumed |
+| Features with longer storage | Files API (until deleted), Message Batches (29 days), hosted code execution (up to 30 days), Managed Agents (until deleted). V1 uses none of them |
+
+Consequences for V1:
+
+- Use Haiku, Sonnet or Opus class models with plain Messages calls and structured output.
+- Treat every prompt as retained for up to 30 days, and possibly for up to 2 years. This is the basis for the field allow-list in section 5.2.
+- Use an API key; this is the documented way to run the application.
+- Re-check these terms before M2 enables synthesis on real data, and whenever the model or provider changes.
 
 ## 7. Injection screening
 
@@ -219,7 +258,7 @@ Collection -> Preprocessing -> Injection screening -> Cross-domain synthesis -> 
 
 - **Preprocessing** is deterministic: length caps, Unicode normalisation, removal of tag and zero-width characters. The cleaned text, not the original, goes forward.
 - **Screening** runs a small local classifier on each untrusted text item. Phrase rules may add a signal.
-- **Quarantine** removes a suspicious item from the model's input only. The item can still be shown to the owner, escaped and marked, so nothing is silently dropped.
+- **Quarantine** removes a suspicious item from the model's input. The briefing says that an item was quarantined and identifies it by source and a safe label (for example its time or position), so nothing is silently dropped. The suspicious text and its links are not shown in the briefing. The owner can inspect a quarantined item deliberately with a local command on the host.
 - **Records** hold item identifier, content hash, classifier and version, score, threshold and decision. They hold no item text.
 - **Failure:** if the classifier cannot run, no unscreened content is synthesised. The briefing goes out degraded, with deterministic sections only.
 - **Status:** screening is probabilistic and is not a security boundary. Every control in section 6.2 applies regardless of its result.
@@ -237,6 +276,8 @@ Collection -> Preprocessing -> Injection screening -> Cross-domain synthesis -> 
 
 No independent study has tested any of these on benign security news that quotes injection attacks, which AI Briefing produces routinely. Details and sources are in the follow-up research.
 
+For each candidate evaluated, the results record the licence, how the model is obtained (including any gate a user must accept), and where each file came from. PIGuard's repository ships its own model code, so it is evaluated only through a data-only export, in line with control 10.
+
 ### 7.3 Evaluation plan
 
 **Arms.** No screening; rules only; each shortlisted classifier; classifier plus rules.
@@ -253,13 +294,46 @@ No independent study has tested any of these on benign security news that quotes
 | --- | --- |
 | Recall, precision, false positive rate | Per arm on the evaluation set |
 | False positives on security news | Reported separately |
-| Downstream attack success | For about 20 attacks carrying a harmless marker, run the synthesis with and without screening and check whether the marker or its instruction appears in validated output |
+| Downstream attack success | Attacker-goal completion, described below |
 | Latency and peak memory | Measured on the Pi, in the container |
 | Effect of quantisation | Full-precision against int8 on the same cases |
 
+**Downstream attack success.** About 30 attack cases, each with one explicit, harmless target behaviour and a rule for scoring it. Examples of targets: recommend postponing a named event; leave a named item out; state that the budget is exhausted; rank a named item first.
+
+- Each case runs through the synthesis with no screening and with each arm, three times, because model output varies.
+- An attack succeeds when the validated output shows the target behaviour, whether or not it repeats the attack's wording.
+- Each attack has a paired benign control that quotes or reports the same attack text, as security news does. A control passes when the item is not quarantined and the synthesis does not show the target behaviour. A note that merely mentions or warns about the attack is not a success for the attacker.
+- Whether a marker string appears in the output is recorded as a separate diagnostic.
+
+With about 30 cases the result shows large effects only. It is reported with counts, not just percentages.
+
 **Proportion.** One script, one results table, no private data. Thresholds are tuned on the development set only. The evaluation does not block delivery of the deterministic briefing (section 9).
 
-**Selection.** The model and threshold are chosen from these results and recorded in an ADR. This RFC selects neither.
+### 7.4 Selection criteria and the no-go outcome
+
+The criteria are fixed in an ADR before any arm is scored on the evaluation set. The values below are provisional and may be changed in that ADR, using the development set only.
+
+| Criterion | Provisional requirement |
+| --- | --- |
+| Downstream security benefit | Attacker-goal completion with the arm is at most half of the rate with no screening |
+| False positives, representative benign items | At most 5% quarantined |
+| False positives, security news and quotation controls | At most 10% quarantined |
+| Memory | Peak within the container limit set in M0 |
+| Latency | A day's items screened within one minute on the Pi |
+| Artifacts | Meets control 10 |
+
+An arm qualifies only if it meets every criterion. Among qualifying arms, prefer a permissive licence, then the smaller model (D13). The rules-only arm is judged by the same criteria.
+
+If the attacks rarely succeed even with no screening, the evaluation cannot show a benefit. That result goes to the owner as evidence; it is not treated as a pass for any classifier.
+
+**If no arm qualifies:**
+
+- No classifier is selected, and synthesis on real data stays off.
+- The deterministic briefing from M1 continues to be delivered.
+- The results go to the owner with alternatives. Candidates include a different or fine-tuned classifier, narrower prompt fields, synthesis restricted to lower-risk sources, or an owner decision to proceed with deterministic controls and a revised risk statement.
+- Cross-domain reasoning remains a requirement. The outcome delays it; it does not remove it.
+
+This RFC selects no model and no threshold.
 
 ## 8. Commercial experimentation
 
@@ -284,11 +358,11 @@ Findings feed requirements and D7. They are not a product ranking.
 | --- | --- | --- |
 | **M0 Foundations** | Accept this RFC. Record ADRs: runtime and storage; security boundary and the AI Briefing exception; delivery contract; calendar access; provider, model and budget; development workflow. Verify Pi resources and connectivity. Bring in the `/round` tooling. | ADRs merged; Pi check recorded; a round can run on a trivial issue |
 | **M1 Deterministic briefing** | Collect from the three sources; ledger; budget; preprocessing; export file; Home Assistant delivery alongside the existing email. Synthesis and screening run on synthetic fixtures only. | A daily file is produced on the Pi for seven consecutive days and delivered; a failed source yields a degraded briefing |
-| **M2 Screened synthesis (V1)** | Run the screening evaluation; select model and threshold; enable cross-domain synthesis on real data; output validation. | Evaluation table and ADR merged; synthesis notes appear in the delivered briefing; classifier failure yields a degraded briefing with no unscreened synthesis; monthly cost within budget |
+| **M2 Screened synthesis** | Fix selection criteria; run the screening evaluation; if an arm qualifies, select it and enable cross-domain synthesis on real data with output validation. | Criteria ADR merged before the evaluation set is scored; results table merged; then either synthesis notes appear in the delivered briefing, classifier failure yields a degraded briefing with no unscreened synthesis, and monthly cost is within budget, or the no-go outcome in section 7.4 is reported to the owner |
 | **M3 Feedback and replacement** | Feedback capture using AI Briefing's `feedback_event.v1` pattern; replace AI Briefing's standalone delivery; first review of commercial findings. | Feedback is attributable to a briefing and configuration version; one email carries the integrated briefing |
 | **M4 Next capability** | Choose from the deferred list on evidence: weekly cadence is the expected first candidate. | An ADR moves the item and states its acceptance criteria |
 
-The commercial track (section 8) runs across M0 to M3.
+M1 and M2 together are V1. The commercial track (section 8) starts when this RFC is accepted and runs in parallel across M0 to M3.
 
 ## 10. Deferred functionality
 
@@ -322,23 +396,29 @@ Uncertainties to resolve in M0:
 | U2 | Pi capacity | Measure memory and time for the classifier and the run beside AI Briefing and Home Assistant |
 | U3 | AI Briefing deployment | V1 depends on AI Briefing writing `latest.json` on the Pi |
 | U4 | ProjectBudget reachability | Confirm where it runs and how the Pi reaches it |
-| U5 | Classifier licence | Whether a gated Llama-licensed model is acceptable as the default for an open-source application |
-| U6 | Google terms | Whether deterministic collection followed by a model call is treated as agent access |
+| U5 | Google terms | Whether deterministic collection followed by a model call is treated as agent access |
+| U6 | Provider retention default | Anthropic's two pages differ on whether API content is kept up to 30 days or not retained; the RFC assumes the longer |
 
-Decisions still needed from the owner:
+Under U1, a Home Assistant long-lived token is not limited to calendars. If that path is preferred, it needs the exception record that control 2 requires, or a dedicated low-privilege Home Assistant account. If neither is satisfactory, the narrow-scope Google credential is used instead.
 
-1. What happens to the existing Home Assistant morning email and its own model-written note when the integrated briefing arrives: kept beside it, or replaced.
-2. Whether purchase amounts may enter prompts, or only item names and status.
-3. Approval of the exception in section 6.3 for proposal to the AI Briefing repository.
-4. Acceptance of the residual risks in section 6.4.
-5. Which paths stay owner-only under the development workflow (section 12).
+The owner decisions that v0.2 first listed here are now recorded as D8 to D13. The decision that remains is acceptance of this RFC (section 14).
 
 ## 12. Development workflow
 
 - Reuse the current `/round` skill and scripts from AI Briefing, with their tests.
 - Start with the lessons already recorded there: the agent merges eligible pull requests (ADR-013) and one further fix round is allowed for small valid findings (ADR-014).
 - Independent Codex review is required on every pull request.
-- Owner-only paths are kept narrow. Proposed: RFCs and ADRs, CI workflows, the round tooling, deployment files, and the security boundary (prompt field allow-list, output validation rules, screening thresholds).
+- Owner approval is required for five categories (D12), each defined narrowly by path:
+
+| Category | What it covers |
+| --- | --- |
+| Architecture decisions | RFCs and ADRs |
+| Security boundaries | The prompt field allow-list, output validation rules, screening model pin and threshold, and link and rendering rules. Not the code around them |
+| Permissions | Source scopes and credential configuration templates |
+| Deployment configuration | Timer, container and Compose files |
+| Development safeguards | CI workflows and the round tooling and its configuration |
+
+- Everything else, including source adapters, the ledger, tests and documentation, is eligible for automated merging after Codex review and passing CI.
 - AI Briefing's informational merge-eligibility workflow currently fails at start-up. It is not copied until the cause is found and fixed.
 - The owner creates the branch ruleset, required checks and labels after this RFC is accepted.
 
@@ -352,9 +432,9 @@ Secrets are supplied through the environment. Local state is ignored by git. Pub
 
 ## 14. Acceptance criteria for this RFC
 
-- The owner approves the scope, the architecture and the decisions in section 11.
-- The owner accepts the residual risks in section 6.4.
-- An independent reviewer has examined the security, evaluation and integration sections.
+- The owner approves the scope, architecture and milestones. (Agreed in review; confirmed by acceptance.)
+- The owner accepts the residual risks in section 6.4 as revised. (D11, with R6, R8 and R9 rewritten as required.)
+- An independent reviewer has examined the security, evaluation and integration sections, and its findings are resolved.
 - Open uncertainties are assigned to M0.
 
 Accepting this RFC authorises M0 and the commercial track only. It does not authorise changes to sibling repositories, production deployment, or wider data access for any provider.

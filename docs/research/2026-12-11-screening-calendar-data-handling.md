@@ -118,12 +118,17 @@ Not verified: whether Home Assistant's Google integration is installed and set r
 
 ### 3.1 Anthropic API (Console key, Commercial Terms)
 
-- **Training.** "Anthropic may not train models on Customer Content from Services." (Verified)
-- **Retention.** The Privacy Center says inputs and outputs are deleted "within 30 days"; the API documentation says content "is not retained by default" except for Covered Models. The two differ, so plan on up to 30 days. (Verified)
-- **Covered Models.** The Fable 5 and Mythos 5 families require at least 30 days' retention and are not eligible for zero data retention by default. Opus, Sonnet and Haiku are not Covered Models. (Verified)
-- **Zero data retention.** By arrangement with Anthropic sales, per organisation; not self-serve. (Verified)
-- **Exceptions.** Content flagged by safety systems may be kept up to two years. Files API content persists until deleted; Batch stores data up to 29 days; prompt caching stores no prompt text. (Verified)
-- **This application.** A plain Messages call with no Files, Batch or code execution falls under the standard policy only. (Inferred)
+The five pages listed under "Data handling" in section 5 were read again on 2026-12-11 for exact wording. All points are Verified unless marked.
+
+- **Training.** Commercial Terms, section B: "Anthropic may not train models on Customer Content from Services." The Privacy Center adds that feedback a customer explicitly submits may be used.
+- **Default retention.** The Privacy Center (dated 1 July 2026) says: "we automatically delete inputs and outputs on our backend within 30 days of receipt or generation", with exceptions. The API documentation (undated) says: "Conversation content (your prompts and Claude's outputs) is not retained by default; the exception is Covered Models, which require 30-day retention." The pages do not reconcile these. Plan on up to 30 days.
+- **Safety flags.** Privacy Center: "We retain inputs and outputs for up to 2 years and trust and safety classification scores for up to 7 years" when content is flagged by automated trust and safety systems as violating the Usage Policy. The API documentation confirms the 2-year figure applies "even with ZDR or HIPAA arrangements in place".
+- **Law.** "In all cases, we may retain your chats or sessions as required by law".
+- **Feedback.** Data associated with a feedback submission is kept for 5 years. The page describes the chat feedback button; whether API traffic can generate feedback is not stated.
+- **Covered Models.** Fable 5, 5.1, 5.2 and Mythos 5, 5.1, 5.2. "Prompts and model completions are retained for at least 30 days and then automatically deleted" unless under safety investigation or legal hold, with automated safety review. Zero data retention is unavailable for them "unless expressly authorized". The page says its policies "apply only to the models listed"; that Opus, Sonnet and Haiku are outside it is Inferred from the list.
+- **Zero data retention.** "To request ZDR for your organization, contact the Anthropic sales team." Per organisation. It does not cover Console use.
+- **Feature storage.** Files API: "retained until explicitly deleted". Message Batches: "29-day retention". Code execution: container data "up to 30 days". Managed Agents: transcripts "persist until you delete them". Prompt caching: prompts and outputs "are not stored". Structured outputs: prompts and outputs "are not stored. Only the JSON schema is cached, for up to 24 hours since last use."
+- **This application.** A plain Messages call with structured output, to a model outside the Covered list, falls under the default retention plus the safety-flag and legal exceptions. (Inferred)
 
 ### 3.2 OpenAI API
 
