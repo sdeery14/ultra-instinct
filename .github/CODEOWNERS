@@ -1,0 +1,34 @@
+# Generated from scripts/merge_eligibility.py. Do not edit by hand:
+#   python3 scripts/merge_eligibility.py --print-codeowners > .github/CODEOWNERS
+#
+# These are the owner-only paths in ADR-006. A pull request that changes any of
+# them is merged by the owner and by nobody else. This file only names the owner;
+# a repository ruleset has to require code-owner review for that to be enforced.
+
+# decisions
+/docs/rfc/  @sdeery14
+/docs/adr/  @sdeery14
+
+# workflows
+/.github/  @sdeery14
+
+# security-boundary-and-permissions
+/config/                         @sdeery14
+/schemas/                        @sdeery14
+/src/ultra_instinct/validation/  @sdeery14
+
+# deployment
+/deploy/              @sdeery14
+Dockerfile*           @sdeery14
+.dockerignore         @sdeery14
+compose*.yml          @sdeery14
+compose*.yaml         @sdeery14
+docker-compose*.yml   @sdeery14
+docker-compose*.yaml  @sdeery14
+
+# agent-workflow
+/.claude/    @sdeery14
+/scripts/    @sdeery14
+/AGENTS.md   @sdeery14
+/CLAUDE.md   @sdeery14
+/CODEOWNERS  @sdeery14
