@@ -40,8 +40,10 @@ prompt_fields:
     - start
     - end
     - all_day
-  # Item names, order, and the amounts a recommendation needs (owner decision D9).
-  # No account identifiers and no transaction-level records.
+  # Item names, order, the amounts a recommendation needs (owner decision D9), and
+  # ProjectBudget's own results for each item. The model reasons from those results and
+  # does not compute affordability. No account identifiers and no transaction-level
+  # records.
   purchases:
     - item_id
     - name
@@ -49,6 +51,16 @@ prompt_fields:
     - quantity_to_buy
     - line_total
     - planned_month
+    - on_order
+    - unpriced
+    - blocked
+    - stale
+  # Figures for the purchases section as a whole, as ProjectBudget reports them.
+  purchases_summary:
+    - total_to_buy
+    - total_is_lower_bound
+    - committed
+    - available_budget
 
 provider:
   name: anthropic

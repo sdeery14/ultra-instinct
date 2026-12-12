@@ -39,10 +39,32 @@ KNOWN_PROMPT_FIELDS: dict[str, frozenset[str]] = {
         {"item_id", "headline", "summary", "why_it_matters", "class", "confidence"}
     ),
     "calendar": frozenset({"item_id", "title", "start", "end", "all_day"}),
+    # Per item: its name and order, the amounts a recommendation needs (D9), and
+    # ProjectBudget's own results for it. The model reasons from these; it does not
+    # compute affordability (RFC section 5.2).
     "purchases": frozenset(
-        {"item_id", "name", "priority", "quantity_to_buy", "line_total", "planned_month"}
+        {
+            "item_id",
+            "name",
+            "priority",
+            "quantity_to_buy",
+            "line_total",
+            "planned_month",
+            "on_order",
+            "unpriced",
+            "blocked",
+            "stale",
+        }
+    ),
+    # For the purchases section as a whole: ProjectBudget's totals and what it says is
+    # available to spend. No account identifier and no transaction-level record.
+    "purchases_summary": frozenset(
+        {"total_to_buy", "total_is_lower_bound", "committed", "available_budget"}
     ),
 }
+
+# Lists of items, where each item needs an identifier so that a note can cite it.
+ITEM_SOURCES = frozenset({"ai_briefing", "calendar", "purchases"})
 
 # ADR-005, decision 4: these families require longer retention and are not used.
 EXCLUDED_MODEL_PREFIXES = ("claude-fable", "claude-mythos")
@@ -59,8 +81,15 @@ class Effort(StrEnum):
 
 
 def _exact(value: Any) -> Any:
-    # YAML reads 0.10 as a float. Its shortest decimal form is the number that was written.
-    return Decimal(repr(value)) if isinstance(value, float) else value
+    # YAML reads 0.10 as a float and 15 as an integer. A float's shortest decimal form is
+    # the number that was written. A boolean is an integer in Python and is not an amount.
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, float):
+        return Decimal(repr(value))
+    if isinstance(value, int):
+        return Decimal(value)
+    return value
 
 
 Money = Annotated[Decimal, BeforeValidator(_exact), Field(ge=0)]
@@ -81,6 +110,7 @@ class PromptFields(_Settings):
     ai_briefing: list[str]
     calendar: list[str]
     purchases: list[str]
+    purchases_summary: list[str]
 
     @model_validator(mode="after")
     def _only_known_fields(self) -> Self:
@@ -88,13 +118,14 @@ class PromptFields(_Settings):
             fields: list[str] = getattr(self, source)
             unknown = sorted(set(fields) - known)
             if unknown:
+                # The names are not repeated: this message must not echo the file.
                 raise ValueError(
-                    f"prompt_fields.{source} names fields that may not enter a prompt: "
-                    f"{', '.join(unknown)}"
+                    f"prompt_fields.{source} names {len(unknown)} field(s) that may not "
+                    "enter a prompt"
                 )
             if len(set(fields)) != len(fields):
                 raise ValueError(f"prompt_fields.{source} lists a field twice")
-            if "item_id" not in fields:
+            if source in ITEM_SOURCES and "item_id" not in fields:
                 raise ValueError(f"prompt_fields.{source} must include item_id")
         return self
 
@@ -165,7 +196,7 @@ class Settings(_Settings):
         try:
             ZoneInfo(value)
         except (ZoneInfoNotFoundError, ValueError) as error:
-            raise ValueError(f"unknown time zone {value!r}") from error
+            raise ValueError("not a known IANA time zone") from error
         return value
 
     @model_validator(mode="after")
@@ -179,10 +210,10 @@ class Settings(_Settings):
         model = self.synthesis.model
         if model.startswith(EXCLUDED_MODEL_PREFIXES):
             raise ValueError(
-                f"{model!r} is a Covered Model and is not used without a new ADR (ADR-005)"
+                "the synthesis model is a Covered Model and is not used without a new ADR (ADR-005)"
             )
         if model not in self.price_table.models:
-            raise ValueError(f"no price is recorded for the synthesis model {model!r}")
+            raise ValueError("no price is recorded for the synthesis model")
         if self.real_data.screen_and_synthesise and (
             self.screening.classifier is None or self.screening.threshold is None
         ):
@@ -208,7 +239,12 @@ def config_directory() -> Path:
 
 
 def _describe(error: ValidationError) -> str:
-    """One line per problem, naming the key. Never echoes a value from the file."""
+    """One line per problem, naming the key. Never echoes a value from the file.
+
+    Pydantic's own messages describe the expected type and do not quote the input, and
+    ``include_input=False`` leaves the input out. The validators in this module raise
+    messages that contain no value either; a test holds every refusal to that.
+    """
     lines = []
     for problem in error.errors(include_input=False, include_url=False):
         where = ".".join(str(part) for part in problem["loc"]) or "(the file)"
@@ -218,13 +254,23 @@ def _describe(error: ValidationError) -> str:
 
 def load_settings(path: str | os.PathLike[str] | None = None) -> Settings:
     target = Path(path) if path is not None else config_directory() / "settings.yaml"
+    # Neither failure quotes the file: a parser error would include the offending line.
     try:
-        data = yaml.safe_load(target.read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError) as error:
-        raise SettingsError(f"cannot read the settings {target.name}: {error}") from error
+        text = target.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise SettingsError(
+            f"cannot read the settings {target.name}: {type(error).__name__}"
+        ) from None
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError as error:
+        mark = getattr(error, "problem_mark", None)
+        where = f" at line {mark.line + 1}" if mark is not None else ""
+        raise SettingsError(f"{target.name} is not valid YAML{where}") from None
     if not isinstance(data, dict):
         raise SettingsError(f"{target.name}: expected a mapping")
     try:
         return Settings.model_validate(data)
     except ValidationError as error:
-        raise SettingsError(f"{target.name} is not valid: {_describe(error)}") from error
+        # Not chained: the validation error's own text includes the input it rejected.
+        raise SettingsError(f"{target.name} is not valid: {_describe(error)}") from None

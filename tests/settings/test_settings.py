@@ -107,6 +107,36 @@ def test_a_price_written_as_a_decimal_fraction_is_read_exactly(tmp_path: Path) -
     assert loaded.synthesis_prices.input == Decimal("0.10")
 
 
+@pytest.mark.parametrize(
+    ("path", "written", "expected"),
+    [
+        (("budget", "monthly_limit"), 15, Decimal("15")),
+        (("budget", "monthly_limit"), 15.5, Decimal("15.5")),
+        (("price_table", "models", "claude-sonnet-5-5", "input"), 2, Decimal("2")),
+        (("price_table", "models", "claude-sonnet-5-5", "output"), 10, Decimal("10")),
+        (("price_table", "models", "claude-sonnet-5-5", "input"), 0, Decimal("0")),
+    ],
+)
+def test_a_whole_number_amount_is_accepted(
+    tmp_path: Path, path: tuple[str, ...], written: Any, expected: Decimal
+) -> None:
+    loaded = load_changed(tmp_path, put(*path, value=written))
+    amount = loaded.budget.monthly_limit if path[0] == "budget" else None
+    if amount is None:
+        amount = getattr(loaded.synthesis_prices, path[-1])
+    assert amount == expected
+    assert isinstance(amount, Decimal)
+
+
+@pytest.mark.parametrize("written", [True, False, "15", "15.00", None, [15]])
+def test_an_amount_that_is_not_a_number_is_refused(tmp_path: Path, written: Any) -> None:
+    assert "budget.monthly_limit" in refused(
+        tmp_path, put("budget", "monthly_limit", value=written)
+    )
+    where = ("price_table", "models", "claude-sonnet-5-5", "input")
+    assert ".".join(where) in refused(tmp_path, put(*where, value=written))
+
+
 def test_the_environment_variable_can_point_at_another_directory(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -144,6 +174,18 @@ def test_the_allow_list_is_the_one_the_rfc_and_adr_016_state() -> None:
         "quantity_to_buy",
         "line_total",
         "planned_month",
+        # ProjectBudget's own results for an item (RFC section 5.2).
+        "on_order",
+        "unpriced",
+        "blocked",
+        "stale",
+    }
+    # ProjectBudget's totals and available budget (owner decision D9).
+    assert set(fields.purchases_summary) == {
+        "total_to_buy",
+        "total_is_lower_bound",
+        "committed",
+        "available_budget",
     }
     assert fields.for_source("calendar") == fields.calendar
     with pytest.raises(KeyError):
@@ -162,6 +204,10 @@ def test_the_allow_list_is_the_one_the_rfc_and_adr_016_state() -> None:
         ("calendar", "calendar_label"),
         ("purchases", "account_id"),
         ("purchases", "transactions"),
+        ("purchases", "vendor"),
+        ("purchases_summary", "account_id"),
+        ("purchases_summary", "earmarked_funds"),
+        ("purchases_summary", "transactions"),
     ],
 )
 def test_a_field_outside_the_known_set_cannot_be_allowed(
@@ -171,8 +217,9 @@ def test_a_field_outside_the_known_set_cannot_be_allowed(
         data["prompt_fields"][source].append(field)
 
     message = refused(tmp_path, change)
-    assert "may not enter a prompt" in message
-    assert field in message
+    assert f"prompt_fields.{source} names 1 field(s) that may not enter a prompt" in message
+    # The name is not repeated: a refusal never echoes the file.
+    assert field not in message
 
 
 @pytest.mark.parametrize("source", ["ai_briefing", "calendar", "purchases"])
@@ -181,6 +228,13 @@ def test_item_id_cannot_be_left_out(tmp_path: Path, source: str) -> None:
         data["prompt_fields"][source].remove("item_id")
 
     assert "must include item_id" in refused(tmp_path, change)
+
+
+def test_the_summary_allow_list_needs_no_item_id_and_may_be_empty(tmp_path: Path) -> None:
+    # It describes the section as a whole, so there is no item for a note to cite.
+    assert "item_id" not in load_settings().prompt_fields.purchases_summary
+    loaded = load_changed(tmp_path, put("prompt_fields", "purchases_summary", value=[]))
+    assert loaded.prompt_fields.purchases_summary == []
 
 
 def test_an_allow_list_may_be_narrowed(tmp_path: Path) -> None:
@@ -268,19 +322,98 @@ def test_a_wrong_type_or_value_is_refused_and_named(
     assert ".".join(path) in message
 
 
-def test_a_refusal_does_not_echo_the_value_from_the_file(tmp_path: Path) -> None:
+def string_places(node: Any, path: tuple[Any, ...] = ()) -> list[tuple[Any, ...]]:
+    """Where every string value in the shipped configuration is, and each list."""
+    if isinstance(node, dict):
+        return [p for key, value in node.items() for p in string_places(value, (*path, key))]
+    if isinstance(node, list):
+        return [path]
+    return [path] if isinstance(node, str) else []
+
+
+@pytest.mark.parametrize("path", string_places(SHIPPED), ids=lambda p: ".".join(map(str, p)))
+def test_a_secret_pasted_into_any_text_field_is_not_echoed(
+    tmp_path: Path, path: tuple[Any, ...]
+) -> None:
     # If someone pastes a secret into the wrong field, the error must not repeat it.
-    secret = PASTED_KEY
-    message = refused(tmp_path, put("provider", "api_key_env", value=secret))
-    assert "provider.api_key_env" in message
-    assert secret not in message
+    def change(data: dict[str, Any]) -> None:
+        target = data
+        for key in path[:-1]:
+            target = target[key]
+        if isinstance(target[path[-1]], list):
+            target[path[-1]].append(PASTED_KEY)
+        else:
+            target[path[-1]] = PASTED_KEY
+
+    if path == ("price_table", "sources"):
+        # The one place free text is accepted: the list of pricing-page links.
+        load_changed(tmp_path, change)
+        return
+    with pytest.raises(SettingsError) as caught:
+        load_changed(tmp_path, change)
+    assert PASTED_KEY not in str(caught.value)
+    # Nothing that quotes the file is chained to the error either.
+    assert caught.value.__cause__ is None
+    assert caught.value.__suppress_context__ is True
+
+
+def test_the_no_echo_test_covers_the_fields_with_their_own_validators() -> None:
+    places = {".".join(map(str, p)) for p in string_places(SHIPPED)}
+    assert {
+        "timezone",
+        "synthesis.model",
+        "provider.name",
+        "provider.api_key_env",
+        "budget.currency",
+        "schema",
+        "prompt_fields.ai_briefing",
+        "prompt_fields.calendar",
+        "prompt_fields.purchases",
+        "prompt_fields.purchases_summary",
+    } <= places
+
+
+def test_a_secret_as_an_unknown_key_or_a_model_name_is_not_echoed(tmp_path: Path) -> None:
+    def priced(data: dict[str, Any]) -> None:
+        data["synthesis"]["model"] = "claude-fable-" + PASTED_KEY
+        data["price_table"]["models"]["claude-fable-" + PASTED_KEY] = {"input": 1, "output": 1}
+
+    assert PASTED_KEY not in refused(tmp_path, priced)
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "timezone: [unclosed " + PASTED_KEY,
+        "provider:\n  api_key_env: '" + PASTED_KEY,
+        PASTED_KEY + ": : :",
+        "a: b\n\t" + PASTED_KEY + ": c",
+    ],
+)
+def test_a_parser_error_does_not_quote_the_file(tmp_path: Path, content: str) -> None:
+    target = tmp_path / "settings.yaml"
+    target.write_text(content, encoding="utf-8")
+    with pytest.raises(SettingsError) as caught:
+        load_settings(target)
+    assert "is not valid YAML" in str(caught.value)
+    assert PASTED_KEY not in str(caught.value)
+    # The parser's own error, which does quote the file, is not chained to ours.
+    assert caught.value.__cause__ is None
+    assert caught.value.__suppress_context__ is True
+
+
+def test_a_parser_error_says_which_line(tmp_path: Path) -> None:
+    target = tmp_path / "settings.yaml"
+    target.write_text("schema: settings.v1\ntimezone: [unclosed\n", encoding="utf-8")
+    with pytest.raises(SettingsError, match=r"is not valid YAML at line \d+"):
+        load_settings(target)
 
 
 @pytest.mark.parametrize(
     ("change", "expected"),
     [
         (put("schema", value="settings.v2"), "expected schema"),
-        (put("timezone", value="Mars/Olympus"), "unknown time zone"),
+        (put("timezone", value="Mars/Olympus"), "not a known IANA time zone"),
         (put("provider", "name", value="openai"), "one supported provider"),
         (put("budget", "currency", value="EUR"), "in USD"),
         (put("synthesis", "model", value="claude-opus-5-5"), "no price is recorded"),
