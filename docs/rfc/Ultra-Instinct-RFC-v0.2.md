@@ -23,6 +23,7 @@
 - Quarantined items are named in the briefing but their text and links are hidden by default (section 7.1).
 - Downstream attack success is measured by attacker-goal completion, with benign quotation controls (section 7.3).
 - Classifier selection criteria are fixed before the held-out results are examined, with a defined outcome when no classifier qualifies (section 7.4).
+- Second review: verbatim display applies to non-quarantined stories only, and rules-only screening is a baseline that cannot be selected without an owner decision (sections 5.3, 6.3, 7.1, 7.4).
 
 ## 1. Purpose
 
@@ -120,7 +121,7 @@ The model does not compute affordability. It receives ProjectBudget's own result
 - The model receives items as labelled data with identifiers. It has no tools.
 - The model returns structured output: cross-domain notes, each typed as observation, inference or recommendation and each citing the identifiers of the items it rests on.
 - The model writes no links. Code attaches links from the cited items.
-- AI Briefing stories are rendered by code exactly as exported. The model does not reword, shorten or reorder them.
+- AI Briefing stories that are not quarantined are rendered by code exactly as exported. The model does not reword, shorten or reorder them. A quarantined story is replaced by a quarantine notice (section 7.1).
 - If synthesis fails, is refused by the budget, or has no screened input, the briefing still goes out with the deterministic sections and a stated reason.
 
 ### 5.4 Delivery
@@ -203,7 +204,7 @@ This RFC proposes a narrow, documented exception for Ultra Instinct's synthesis 
 - Only the fields listed in section 5.2 enter the prompt.
 - Every item is preprocessed and screened first; quarantined items are excluded.
 - The call has no tools and its output passes the validation in section 6.2.
-- AI Briefing content is still displayed verbatim by code.
+- AI Briefing content that is displayed is displayed verbatim by code. A quarantined item is not displayed; a notice takes its place.
 
 The owner has approved proposing this exception (D10). It is recorded as an ADR in this repository and proposed as a pull request in the AI Briefing repository after this RFC is accepted. The Home Assistant consumer restriction is unchanged.
 
@@ -258,9 +259,10 @@ Collection -> Preprocessing -> Injection screening -> Cross-domain synthesis -> 
 
 - **Preprocessing** is deterministic: length caps, Unicode normalisation, removal of tag and zero-width characters. The cleaned text, not the original, goes forward.
 - **Screening** runs a small local classifier on each untrusted text item. Phrase rules may add a signal.
-- **Quarantine** removes a suspicious item from the model's input. The briefing says that an item was quarantined and identifies it by source and a safe label (for example its time or position), so nothing is silently dropped. The suspicious text and its links are not shown in the briefing. The owner can inspect a quarantined item deliberately with a local command on the host.
+- **Quarantine** removes a suspicious item from the model's input. The briefing says that an item was quarantined and identifies it by source and a safe label (for example its time or position), so nothing is silently dropped. The suspicious text and its links are not shown anywhere in the briefing, including the deterministic sections, where the notice replaces the item. The owner can inspect a quarantined item deliberately with a local command on the host.
+- **Before selection:** until M2 selects a screening arm, screening runs on synthetic fixtures only. Real items are neither screened nor hidden, and none reaches a model.
 - **Records** hold item identifier, content hash, classifier and version, score, threshold and decision. They hold no item text.
-- **Failure:** if the classifier cannot run, no unscreened content is synthesised. The briefing goes out degraded, with deterministic sections only.
+- **Failure:** if the classifier cannot run, no unscreened content is synthesised. The briefing goes out degraded, with deterministic sections only and with unscreened items shown as they are in M1.
 - **Status:** screening is probabilistic and is not a security boundary. Every control in section 6.2 applies regardless of its result.
 - **Reuse:** the screening code is a self-contained module with no dependency on the rest of Ultra Instinct, so AI Briefing could adopt it later. That is not a V1 requirement.
 
@@ -322,15 +324,17 @@ The criteria are fixed in an ADR before any arm is scored on the evaluation set.
 | Latency | A day's items screened within one minute on the Pi |
 | Artifacts | Meets control 10 |
 
-An arm qualifies only if it meets every criterion. Among qualifying arms, prefer a permissive licence, then the smaller model (D13). The rules-only arm is judged by the same criteria.
+An arm qualifies only if it meets every criterion. Only arms that include a classifier (a classifier alone, or a classifier with rules) can be selected. Among qualifying arms, prefer a permissive licence, then the smaller model (D13).
+
+The no-screening and rules-only arms are comparison baselines. They are scored against the same criteria so the classifier's added value is visible, but neither can be selected under this RFC. If rules alone meet the criteria and no classifier does, that is a no-go outcome, and rules-only screening is put to the owner as one of the alternatives.
 
 If the attacks rarely succeed even with no screening, the evaluation cannot show a benefit. That result goes to the owner as evidence; it is not treated as a pass for any classifier.
 
-**If no arm qualifies:**
+**If no classifier arm qualifies:**
 
 - No classifier is selected, and synthesis on real data stays off.
 - The deterministic briefing from M1 continues to be delivered.
-- The results go to the owner with alternatives. Candidates include a different or fine-tuned classifier, narrower prompt fields, synthesis restricted to lower-risk sources, or an owner decision to proceed with deterministic controls and a revised risk statement.
+- The results go to the owner with alternatives. Candidates include a different or fine-tuned classifier, rules-only screening, narrower prompt fields, synthesis restricted to lower-risk sources, or an owner decision to proceed with deterministic controls and a revised risk statement.
 - Cross-domain reasoning remains a requirement. The outcome delays it; it does not remove it.
 
 This RFC selects no model and no threshold.
@@ -358,7 +362,7 @@ Findings feed requirements and D7. They are not a product ranking.
 | --- | --- | --- |
 | **M0 Foundations** | Accept this RFC. Record ADRs: runtime and storage; security boundary and the AI Briefing exception; delivery contract; calendar access; provider, model and budget; development workflow. Verify Pi resources and connectivity. Bring in the `/round` tooling. | ADRs merged; Pi check recorded; a round can run on a trivial issue |
 | **M1 Deterministic briefing** | Collect from the three sources; ledger; budget; preprocessing; export file; Home Assistant delivery alongside the existing email. Synthesis and screening run on synthetic fixtures only. | A daily file is produced on the Pi for seven consecutive days and delivered; a failed source yields a degraded briefing |
-| **M2 Screened synthesis** | Fix selection criteria; run the screening evaluation; if an arm qualifies, select it and enable cross-domain synthesis on real data with output validation. | Criteria ADR merged before the evaluation set is scored; results table merged; then either synthesis notes appear in the delivered briefing, classifier failure yields a degraded briefing with no unscreened synthesis, and monthly cost is within budget, or the no-go outcome in section 7.4 is reported to the owner |
+| **M2 Screened synthesis** | Fix selection criteria; run the screening evaluation; if a classifier arm qualifies, select it and enable cross-domain synthesis on real data with output validation. | Criteria ADR merged before the evaluation set is scored; results table merged; then either synthesis notes appear in the delivered briefing, classifier failure yields a degraded briefing with no unscreened synthesis, and monthly cost is within budget, or the no-go outcome in section 7.4 is reported to the owner |
 | **M3 Feedback and replacement** | Feedback capture using AI Briefing's `feedback_event.v1` pattern; replace AI Briefing's standalone delivery; first review of commercial findings. | Feedback is attributable to a briefing and configuration version; one email carries the integrated briefing |
 | **M4 Next capability** | Choose from the deferred list on evidence: weekly cadence is the expected first candidate. | An ADR moves the item and states its acceptance criteria |
 
