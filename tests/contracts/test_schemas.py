@@ -315,6 +315,27 @@ def test_the_integrated_briefing_keeps_ai_briefings_limits() -> None:
     assert section["watchlist"]["maxItems"] == theirs["watchlist"]["maxItems"]
 
 
+def test_the_integrated_briefing_keeps_ai_briefings_concept_note_rule() -> None:
+    # In AI Briefing's contract a concept note requires at least one story. The section
+    # carries the same rule, so a note cannot outlive the stories it is tied to.
+    rule = {
+        "if": {"required": ["concept_note"]},
+        "then": {"properties": {"stories": {"minItems": 1}}},
+    }
+    assert rule in SCHEMAS["daily_briefing.v1"]["allOf"]
+    assert rule in SCHEMAS["integrated_briefing.v1"]["$defs"]["ai_briefing_section"]["allOf"]
+
+
+@pytest.mark.parametrize("stories_kept", [0, 1])
+def test_a_concept_note_survives_only_with_a_story(stories_kept: int) -> None:
+    document = read_json(SETS["integrated_briefing.v1"] / "valid" / "ready_typical.json")
+    section = document["sections"]["ai_briefing"]
+    assert "concept_note" in section
+    section["stories"] = section["stories"][:stories_kept]
+    expected = set() if stories_kept else {("/sections/ai_briefing/stories", "minItems")}
+    assert failures("integrated_briefing.v1", document) == expected
+
+
 @pytest.mark.parametrize("example", [e["file"] for e in MANIFESTS["daily_briefing.v1"]["valid"]])
 def test_every_valid_ai_briefing_example_fits_in_the_integrated_briefing(example: str) -> None:
     theirs = read_json(SETS["daily_briefing.v1"] / example)

@@ -135,6 +135,18 @@
       "keyword": "additionalProperties"
     },
     {
+      "file": "invalid/concept_note_without_stories.json",
+      "shows": "A concept note is tied to a story, so it is not carried when no story is.",
+      "at": "/sections/ai_briefing/stories",
+      "keyword": "minItems"
+    },
+    {
+      "file": "invalid/unavailable_with_concept_note.json",
+      "shows": "An unavailable source carries no concept note.",
+      "at": "/sections/ai_briefing/stories",
+      "keyword": "minItems"
+    },
+    {
       "file": "invalid/story_field_missing.json",
       "shows": "A story is carried field for field; confidence is required.",
       "at": "/sections/ai_briefing/stories/0",

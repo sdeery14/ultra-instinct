@@ -365,6 +365,20 @@
               "briefing_status"
             ]
           }
+        },
+        {
+          "if": {
+            "required": [
+              "concept_note"
+            ]
+          },
+          "then": {
+            "properties": {
+              "stories": {
+                "minItems": 1
+              }
+            }
+          }
         }
       ]
     },
