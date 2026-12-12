@@ -39,6 +39,7 @@ AI Briefing already has this workflow. It started with the owner merging everyth
 ## Not carried over
 
 - **The merge-eligibility report workflow.** In AI Briefing this `pull_request_target` workflow has ended in `startup_failure` on every run since 2026-12-03, after succeeding 44 times; the workflow file had not changed and the cause is not visible from the repository. It is informational only: the round asks `merge_eligibility.py` directly. It is left out here. If the owner wants the report in the pull request view later, it returns once the cause is known in AI Briefing.
+- **The `--auto` flag on the merge command, and the step that switched auto-merge off again.** AI Briefing's command could arm a later merge if a pull request became blocked between the check and the merge. Here the command merges at once or fails, and nothing in the tooling can enable or disable auto-merge.
 - **The fixtures licence manifest check.** There are no third-party fixtures. It returns with the screening evaluation data in M2, if that data is committed.
 - **AI Briefing's project-specific owner-only paths** (source catalogue, benchmark answer key, evaluation code).
 

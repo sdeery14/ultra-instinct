@@ -5,9 +5,9 @@ The protected-path policy is not repeated there: it is ``scripts/merge_eligibili
 
 These scripts talk to GitHub only through :func:`run_gh`, which refuses any call that is
 not on a short list: plain ``GET`` requests, two read queries, three write mutations
-(reply to a review thread, resolve one, comment on a pull request), and two exact
-``gh pr merge`` commands: one that squash-merges a pull request at a named commit, as the
-ProjectBudget round does, and one that switches auto-merge off again. The merge command is
+(reply to a review thread, resolve one, comment on a pull request), and one exact
+``gh pr merge`` command, which squash-merges a pull request at a named commit and never
+enables auto-merge. The merge command is
 built in one place, :func:`merge_command`, and run from one place, ``round_outcome.merge``,
 after it has re-checked every condition in ADR-006. There is no code path here that can
 push, bypass a protection, or change a setting.
@@ -283,18 +283,18 @@ _NUMBER = re.compile(r"[1-9][0-9]*")
 
 
 def merge_command(number: int, head: str) -> list[str]:
-    """The one way the round merges: ``gh pr merge --auto --squash --delete-branch``.
+    """The one way the round merges: ``gh pr merge --squash --delete-branch``.
 
-    The same command the ProjectBudget round uses, with the reviewed commit named so that
-    GitHub refuses if the branch has moved. ``--auto`` merges at once when nothing blocks
-    the pull request, which is the only state the round runs it in; the ruleset on
-    ``main`` re-checks the required checks and the review threads either way.
+    The reviewed commit is named, so GitHub refuses if the branch has moved. There is no
+    ``--auto``: the round runs this only on a pull request that can merge now, and a
+    pull request that has just become blocked must be refused, never scheduled to merge
+    later when nobody has checked it again. The ruleset on ``main`` re-checks the
+    required checks and the review threads either way.
     """
     return [
         "pr",
         "merge",
         str(number),
-        "--auto",
         "--squash",
         "--delete-branch",
         "--match-head-commit",
@@ -302,21 +302,14 @@ def merge_command(number: int, head: str) -> list[str]:
     ]
 
 
-def disarm_command(number: int) -> list[str]:
-    """Switch auto-merge off again for a pull request whose merge did not complete."""
-    return ["pr", "merge", str(number), "--disable-auto"]
-
-
 def _is_merge_command(args: Sequence[str]) -> bool:
     if len(args) < 3 or list(args[:2]) != ["pr", "merge"] or not _NUMBER.fullmatch(args[2]):
         return False
     rest = list(args[3:])
-    if rest == ["--disable-auto"]:
-        return True
     return (
-        len(rest) == 5
-        and rest[:4] == ["--auto", "--squash", "--delete-branch", "--match-head-commit"]
-        and _COMMIT.fullmatch(rest[4]) is not None
+        len(rest) == 4
+        and rest[:3] == ["--squash", "--delete-branch", "--match-head-commit"]
+        and _COMMIT.fullmatch(rest[3]) is not None
     )
 
 
@@ -324,8 +317,8 @@ def check_allowed(args: Sequence[str]) -> None:
     """Refuse any GitHub call the round workflow does not make.
 
     Allowed: ``gh api <path>`` as a plain GET with no extra flags, ``gh api graphql``
-    with one of the five documents above, and the two exact ``gh pr merge`` commands that
-    :func:`merge_command` and :func:`disarm_command` build. Any other ``gh pr merge``
+    with one of the five documents above, and the one exact ``gh pr merge`` command that
+    :func:`merge_command` builds. Any other ``gh pr merge``
     (no named commit, an administrator override, a merge commit, a rebase) is refused.
     """
     if _is_merge_command(args):

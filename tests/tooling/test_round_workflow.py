@@ -178,7 +178,7 @@ class FakeGh:
     """Stands in for ``gh``. Every call is also put through the real allowlist.
 
     ``fail_on`` names the kinds of call that fail: ``rules``, ``pull``, ``threads``,
-    ``comments``, ``files``, ``suites``, ``labels``, ``merge``, ``disarm`` or ``mutation``.
+    ``comments``, ``files``, ``suites``, ``labels``, ``merge`` or ``mutation``.
 
     A ``gh pr merge`` command is recorded in ``mutations`` like any other write, and by
     default the pull request is merged from then on. ``merge_after`` makes GitHub take
@@ -188,7 +188,7 @@ class FakeGh:
     @staticmethod
     def kind(args: Sequence[str]) -> str:
         if args[0] == "pr":
-            return "disarm" if "--disable-auto" in args else "merge"
+            return "merge"
         if args[1] == "graphql":
             query = next(a for a in args if a.startswith("query="))[len("query=") :]
             return {PR_QUERY: "pull", THREADS_QUERY: "threads"}.get(query, "mutation")
@@ -375,25 +375,16 @@ def test_other_authors_are_not_allowed(login: object) -> None:
         ["api", "graphql", "-f", "query=mutation { enablePullRequestAutoMerge(input: {}) { x } }"],
         ["api", "graphql", "-f", f"query={PR_QUERY}", "--method", "POST"],
         # The merge command with anything altered is not the merge command.
-        ["pr", "merge", "12", "--auto", "--squash", "--delete-branch"],
-        ["pr", "merge", "12", "--squash", "--delete-branch", "--match-head-commit", HEAD],
-        ["pr", "merge", "12", "--auto", "--merge", "--delete-branch", "--match-head-commit", HEAD],
-        ["pr", "merge", "12", "--auto", "--rebase", "--delete-branch", "--match-head-commit", HEAD],
-        [
-            "pr",
-            "merge",
-            "12",
-            "--auto",
-            "--squash",
-            "--delete-branch",
-            "--match-head-commit",
-            "main",
-        ],
+        ["pr", "merge", "12", "--squash", "--delete-branch"],
+        # Auto-merge is never enabled: a blocked merge is refused, not scheduled.
+        ["pr", "merge", "12", "--auto", "--squash", "--delete-branch", "--match-head-commit", HEAD],
+        ["pr", "merge", "12", "--disable-auto"],
+        ["pr", "merge", "12", "--merge", "--delete-branch", "--match-head-commit", HEAD],
+        ["pr", "merge", "12", "--rebase", "--delete-branch", "--match-head-commit", HEAD],
+        ["pr", "merge", "12", "--squash", "--delete-branch", "--match-head-commit", "main"],
         [*round_lib.merge_command(12, HEAD), "--admin"],
         [*round_lib.merge_command(12, HEAD), "--repo", "someone/else"],
-        ["pr", "merge", "--auto", "--squash", "--delete-branch", "--match-head-commit", HEAD],
-        ["pr", "merge", "main", "--disable-auto"],
-        [*round_lib.disarm_command(12), "--admin"],
+        ["pr", "merge", "--squash", "--delete-branch", "--match-head-commit", HEAD],
         ["pr", "close", "12"],
         ["pr", "review", "12", "--approve"],
         ["api"],
@@ -414,7 +405,6 @@ def test_forbidden_github_calls_are_refused(args: list[str]) -> None:
         ["api", "graphql", "-f", f"query={RESOLVE_MUTATION}", "-f", "thread=T1"],
         ["api", "repos/sdeery14/ultra-instinct/issues/12"],
         round_lib.merge_command(12, HEAD),
-        round_lib.disarm_command(12),
     ],
 )
 def test_the_calls_the_round_makes_are_allowed(args: list[str]) -> None:
@@ -448,22 +438,20 @@ def test_no_allowed_graphql_document_can_merge_or_change_settings() -> None:
     ]
 
 
-def test_the_merge_command_is_the_projectbudget_one_with_the_reviewed_commit_named() -> None:
+def test_the_merge_command_names_the_reviewed_commit_and_never_enables_auto_merge() -> None:
     command = round_lib.merge_command(12, HEAD)
     assert command == [
         "pr",
         "merge",
         "12",
-        "--auto",
         "--squash",
         "--delete-branch",
         "--match-head-commit",
         HEAD,
     ]
     round_lib.check_allowed(command)
-    for never in ("--admin", "--merge", "--rebase", "--force", "--repo"):
+    for never in ("--auto", "--admin", "--merge", "--rebase", "--force", "--repo"):
         assert never not in command
-    assert round_lib.disarm_command(12) == ["pr", "merge", "12", "--disable-auto"]
 
 
 @pytest.mark.parametrize("head", ["", "main", "a" * 39, "A" * 40, "a" * 41, "HEAD", "--admin"])
@@ -482,10 +470,11 @@ def test_the_merge_command_is_built_and_run_from_one_place_each() -> None:
         "round_outcome.py",
     ]
     assert sources["round_outcome.py"].count("gh(merge_command(") == 1
-    assert sources["round_lib.py"].count('"--auto"') == 2  # the command and its check
+    assert sources["round_lib.py"].count('"--squash"') == 2  # the command and its check
     for name, text in sources.items():
+        assert '"--auto"' not in text, name
+        assert "--disable-auto" not in text, name
         if name != "round_lib.py":
-            assert '"--auto"' not in text, name
             assert '"--squash"' not in text, name
 
 
@@ -499,7 +488,7 @@ WORKFLOW_FILES = [
     "scripts/review_threads.py",
 ]
 
-# ``gh pr merge --auto --squash --delete-branch`` is the one merge the round makes
+# ``gh pr merge --squash --delete-branch`` is the one merge the round makes
 # (ADR-006). It is built in round_lib.merge_command and checked by the allowlist tests
 # above, so it is not listed here. Everything below stays out of every workflow file.
 MERGE_COMMANDS = [
@@ -2003,13 +1992,7 @@ PLAIN_FILES = [{"filename": "src/ultra_instinct/sources/fetcher.py"}]
 
 
 def merges(gh: FakeGh) -> list[list[str]]:
-    sent = [v["args"].split() for query, v in gh.mutations if query == "pr merge"]
-    return [args for args in sent if "--disable-auto" not in args]
-
-
-def disarms(gh: FakeGh) -> list[list[str]]:
-    sent = [v["args"].split() for query, v in gh.mutations if query == "pr merge"]
-    return [args for args in sent if "--disable-auto" in args]
+    return [v["args"].split() for query, v in gh.mutations if query == "pr merge"]
 
 
 def test_a_clean_pull_request_on_ordinary_paths_may_be_merged_by_the_round() -> None:
@@ -2363,23 +2346,16 @@ def test_merge_returns_only_once_github_reports_the_pull_request_merged() -> Non
     assert len(naps) == 3
     assert gh.pull_request["state"] == "MERGED"
     assert merges(gh) == [round_lib.merge_command(12, HEAD)]
-    assert disarms(gh) == []
 
 
-def test_a_merge_that_never_completes_is_disarmed_and_reported() -> None:
+def test_a_merge_that_never_completes_is_reported_and_nothing_is_scheduled() -> None:
     gh = FakeGh(files=PLAIN_FILES, merge_after=None)
-    with pytest.raises(round_outcome.MergeRefused, match="switched off again"):
+    with pytest.raises(round_outcome.MergeRefused, match="nothing is scheduled to merge later"):
         round_outcome.merge(gh, CONFIG, 12, sleep=no_sleep, polls=5)
+    # One merge command and no other write: nothing was armed, so nothing needs undoing.
     assert merges(gh) == [round_lib.merge_command(12, HEAD)]
-    # Nothing is left armed to merge later, when nobody has checked it.
-    assert disarms(gh) == [round_lib.disarm_command(12)]
+    assert len(gh.mutations) == 1
     assert gh.pull_request["state"] == "OPEN"
-
-
-def test_a_merge_that_cannot_be_disarmed_says_so() -> None:
-    gh = FakeGh(files=PLAIN_FILES, merge_after=None, fail_on=["disarm"])
-    with pytest.raises(round_outcome.MergeRefused, match="could NOT be switched off"):
-        round_outcome.merge(gh, CONFIG, 12, sleep=no_sleep, polls=2)
 
 
 def test_an_eligible_pull_request_behind_main_is_updated_not_merged() -> None:
@@ -2439,12 +2415,11 @@ class FlakyAfterMerge:
         return self.gh(args)
 
 
-def test_a_merge_whose_result_cannot_be_read_is_disarmed() -> None:
+def test_a_merge_whose_result_cannot_be_read_is_refused_not_retried() -> None:
     gh = FakeGh(files=PLAIN_FILES, merge_after=None)
-    with pytest.raises(round_outcome.MergeRefused, match="switched off again"):
+    with pytest.raises(round_outcome.MergeRefused, match="not seen to merge"):
         round_outcome.merge(FlakyAfterMerge(gh, failures=None), CONFIG, 12, sleep=no_sleep, polls=4)
     assert merges(gh) == [round_lib.merge_command(12, HEAD)]
-    assert disarms(gh) == [round_lib.disarm_command(12)]
 
 
 def test_a_passing_outage_while_waiting_does_not_lose_a_completed_merge() -> None:
@@ -2453,21 +2428,12 @@ def test_a_passing_outage_while_waiting_does_not_lose_a_completed_merge() -> Non
         FlakyAfterMerge(gh, failures=2), CONFIG, 12, sleep=no_sleep, polls=6
     )
     assert "merged pull request 12" in message
-    assert disarms(gh) == []
+    assert merges(gh) == [round_lib.merge_command(12, HEAD)]
 
 
-def test_a_merge_command_that_fails_is_disarmed_in_case_github_accepted_it() -> None:
+def test_a_merge_command_that_fails_is_reported_and_sends_nothing_else() -> None:
     gh = FakeGh(files=PLAIN_FILES, fail_on=["merge"])
-    with pytest.raises(GhError, match="switched off again"):
+    with pytest.raises(GhError, match="nothing was scheduled to merge later"):
         round_outcome.merge(gh, CONFIG, 12, sleep=no_sleep)
     assert merges(gh) == []
-    assert disarms(gh) == [round_lib.disarm_command(12)]
-
-
-def test_every_unconfirmed_exit_after_the_merge_command_attempts_a_disarm() -> None:
-    source = (REPO_ROOT / "scripts" / "round_outcome.py").read_text(encoding="utf-8")
-    body = source[source.index("def merge(") : source.index("def _disarm(")]
-    after = body[body.index("gh(merge_command(") :]
-    # Two ways out without a confirmed merge, and each one disarms.
-    assert after.count("raise ") == 2
-    assert after.count("_disarm(gh, number)") == 2
+    assert gh.mutations == []

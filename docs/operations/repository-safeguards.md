@@ -90,7 +90,7 @@ Secret scan
 | Settings → Actions → General → Workflow permissions | Allow GitHub Actions to create and approve pull requests | Off |
 | Settings → Actions → General → Fork pull request workflows | Approval for running workflows | Require approval for all external contributors |
 
-"Allow auto-merge" stays off. The round runs its merge command only on a pull request GitHub already reports as clean, so it merges at once.
+"Allow auto-merge" stays off. The round's merge command does not use it: it merges a pull request that is clean now, or fails.
 
 ### 3.3 Labels
 

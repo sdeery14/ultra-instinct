@@ -25,9 +25,9 @@ Whenever ``stop_round`` is true the round ends, whatever the action says.
 
 ``merge`` is the only way the round merges anything (ADR-006). It reads the pull request
 again, refuses unless ``status`` would say ``merge`` at that moment, runs
-``gh pr merge --auto --squash --delete-branch`` naming the exact commit that was checked
-and reviewed, and returns only once GitHub reports the pull request merged. If the merge
-does not complete it switches auto-merge off again, so nothing merges later unchecked. Exit code 4 is a refusal: run ``status``
+``gh pr merge --squash --delete-branch`` naming the exact commit that was checked
+and reviewed, and returns only once GitHub reports the pull request merged. The command
+merges at once or fails; it never enables auto-merge, so nothing merges later unchecked. Exit code 4 is a refusal: run ``status``
 again and follow it. Exit code 5 means the fresh check found a P0, or could not read the
 review threads: stop the round and tell the owner, exactly as for ``escalate``. A pull request that touches an owner-only
 path, carries the ``needs-human`` label, or is uncertain in any way is never merged by the
@@ -64,7 +64,6 @@ from round_lib import (
     Config,
     Gh,
     GhError,
-    disarm_command,
     graphql,
     is_allowed_author,
     load_config,
@@ -553,13 +552,14 @@ def merge(
             f"pull request {number} changed while it was being checked; wait for the "
             "checks and the review of the new commit"
         )
-    # From here GitHub may hold an armed merge. Every exit that has not seen the pull
-    # request merged switches auto-merge off again, so nothing merges later unchecked.
+    # The command merges now or fails. It never arms a later merge (no ``--auto``), so an
+    # exit that has not seen the pull request merged leaves nothing scheduled.
     try:
         gh(merge_command(number, head))
     except GhError as error:
         raise GhError(
-            f"the merge command for pull request {number} failed ({error}); {_disarm(gh, number)}"
+            f"the merge command for pull request {number} failed ({error}); nothing was "
+            "scheduled to merge later"
         ) from error
     for attempt in range(polls):
         if attempt:
@@ -572,18 +572,9 @@ def merge(
         if isinstance(current, dict) and current.get("merged") is True:
             return f"merged pull request {number} at {head}"
     raise MergeRefused(
-        f"pull request {number} was not seen to merge within the wait; "
-        f"{_disarm(gh, number)}. Run status again and follow it"
+        f"pull request {number} was not seen to merge within the wait; nothing is "
+        "scheduled to merge later. Run status again and follow it"
     )
-
-
-def _disarm(gh: Gh, number: int) -> str:
-    """Switch auto-merge off for a pull request, and say whether that worked."""
-    try:
-        gh(disarm_command(number))
-    except GhError:
-        return "auto-merge could NOT be switched off: check the pull request and tell the owner"
-    return "auto-merge was switched off again"
 
 
 def main(argv: list[str] | None = None) -> int:
