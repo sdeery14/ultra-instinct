@@ -30,7 +30,7 @@ Initial access for both products (owner decision D5):
 - Google Calendar, read.
 - Non-sensitive preferences, as written into the briefing instructions.
 
-Nothing else is connected. No email, files, documents, purchase data, health data or journal. Widening access is a deliberate owner decision, recorded in the product's configuration log with its date and reason.
+Nothing else is connected. No email, files, documents, purchase data, health data or journal. That includes connections the account had before the experiment: they are disconnected first. Widening access, or keeping an existing connection, is a deliberate owner decision made beforehand and recorded in the product's configuration log with its date and reason.
 
 Two facts to keep in mind before connecting anything, from the vendors' own documentation:
 

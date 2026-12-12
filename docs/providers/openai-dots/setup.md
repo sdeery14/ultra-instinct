@@ -17,7 +17,7 @@ An always-on agent inside ChatGPT with its own cloud computer and browser. Launc
 ## Setup
 
 1. **Create the dot** in ChatGPT.
-2. **Connect Google Calendar only.** Do not connect email, Drive or any other app or plugin. Do not add browser sign-ins or a payment method.
+2. **Connect Google Calendar only.** Check what the ChatGPT account already has connected, and disconnect every app and plugin outside the agreed scope (Google Calendar) before starting. Do not connect email, Drive or any other app or plugin, and do not add browser sign-ins or a payment method. Keeping any other connection is a scope expansion: it needs the owner's explicit approval, recorded in the configuration log with its date and reason, before the experiment starts.
 3. **Set rules for actions.** Under the dot's rules, block or require approval for everything that sends, changes, creates or pays. The aim is that the dot can read the calendar and research the web, and nothing else happens without you.
 4. **Review memory.** The dot inherits existing ChatGPT memories and forms its own. Check what it already holds before you start, and decide whether to reset it.
 5. **Give it the briefing.** In chat, paste the personalised instructions and ask for them to run every day at the delivery time. Confirm the schedule appears under Activity or Scheduled.
@@ -29,7 +29,7 @@ An always-on agent inside ChatGPT with its own cloud computer and browser. Launc
 |---|---|---|
 | Google Calendar | Read | The connector's own scope may be wider than read; record what the consent screen asks for |
 | Web research | Yes | Built in |
-| Email, files, other apps | No | |
+| Email, files, other apps | No | Disconnect any the account already has, unless approved as a scope expansion |
 | Browser sign-ins, payment | No | |
 | Non-sensitive preferences | Yes | Only as written in the instructions |
 
@@ -63,4 +63,4 @@ Record every change, with no personal content.
 
 | Date | Change | Reason |
 |---|---|---|
-| | Dot created; Google Calendar connected; briefing specification version 1 scheduled daily | Start of the commercial track |
+| | Dot created; other apps disconnected; Google Calendar connected; briefing specification version 1 scheduled daily | Start of the commercial track |

@@ -17,7 +17,7 @@ A standalone always-on agent with a single ongoing thread, on iOS, Android, Mac 
 ## Setup
 
 1. **Open Duet** and complete its first-run steps.
-2. **Connect Google Calendar only.** Duet uses the account's existing connectors, memory and skills. Review what is already connected to the account and disconnect anything outside the agreed scope for the duration of the experiment, or record that it was left connected.
+2. **Connect Google Calendar only.** Duet uses the account's existing connectors, memory and skills, so check what the account already has connected before starting. Disconnect everything outside the agreed scope (Google Calendar) first. Keeping any other connector is a scope expansion: it needs the owner's explicit approval, recorded in the configuration log with its date and reason, before the experiment starts. Noting that a connector was left on is not approval.
 3. **Set approvals.** Do not create standing rules that allow sending, paying, signing or deleting. Leave those behind an approval card. Add no payment method.
 4. **Review memory.** Duet uses the account's Claude memory and can search past chats. Decide whether to reset memory before starting.
 5. **Give it the briefing.** Paste the personalised instructions and ask for them to run every day at the delivery time. Duet also has its own built-in morning brief; decide whether to replace it with the specification or run both, and record which.
@@ -29,7 +29,7 @@ A standalone always-on agent with a single ongoing thread, on iOS, Android, Mac 
 |---|---|---|
 | Google Calendar | Read | The connector may allow more than read; record what the consent screen asks for |
 | Web research | Yes | Built in |
-| Email, files, other connectors | No | Check what the account already has connected |
+| Email, files, other connectors | No | Disconnect any the account already has, unless approved as a scope expansion |
 | Cloud browser sign-ins, payment | No | |
 | Non-sensitive preferences | Yes | Only as written in the instructions |
 
@@ -66,4 +66,4 @@ Record every change, with no personal content.
 
 | Date | Change | Reason |
 |---|---|---|
-| | Duet set up; Google Calendar connected; briefing specification version 1 scheduled daily | Start of the commercial track |
+| | Duet set up; other connectors disconnected; Google Calendar connected; briefing specification version 1 scheduled daily | Start of the commercial track |
