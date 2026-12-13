@@ -24,6 +24,7 @@ def test_help_exits_zero_and_names_the_commands(capsys: pytest.CaptureFixture[st
     out = capsys.readouterr().out
     assert "run" in out
     assert "doctor" in out
+    assert "backup" in out
 
 
 @pytest.mark.parametrize("command", ["run", "doctor"])
