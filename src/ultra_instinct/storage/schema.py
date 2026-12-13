@@ -3,9 +3,9 @@
 This module describes the current schema. The database itself is built by the Alembic
 migrations in ``migrations/``; a test fails if the two disagree.
 
-Three tables so far: one row per run, one row per stage of each attempt at a run, and one
-row per model call, whatever came of it. Later issues add screening decisions and
-delivered items.
+Four tables so far: one row per run, one row per stage of each attempt at a run, one row
+per model call, whatever came of it, and one row per screening decision. A later issue
+adds delivered items.
 
 **Nothing here holds item text.** A run and a stage are described by names from fixed
 lists, times, counts, hashes and the class name of an error. The database refuses a stage
@@ -22,6 +22,7 @@ from sqlalchemy import (
     Column,
     Date,
     Dialect,
+    Float,
     ForeignKey,
     Integer,
     MetaData,
@@ -126,6 +127,11 @@ class CallStatus(StrEnum):
     FAILED = "failed"  # the provider failed, or the answer could not be used
 
 
+class ScreeningDecision(StrEnum):
+    PASS = "pass"  # noqa: S105 - a decision, not a credential
+    QUARANTINE = "quarantine"
+
+
 def _one_of(column: str, enum: type[StrEnum], name: str, *, optional: bool = False) -> Any:
     values = ", ".join(f"'{member.value}'" for member in enum)
     rule = f"{column} IN ({values})"
@@ -218,5 +224,33 @@ model_calls = Table(
     _one_of("status", CallStatus, "status"),
     CheckConstraint(
         "tokens_in >= 0 AND tokens_out >= 0 AND max_output_tokens > 0", name="tokens_not_negative"
+    ),
+)
+
+# What screening decided for each item of an attempt (RFC section 7.1). It holds no item
+# text: an item is known by its source and identifier, and what was screened by a hash.
+# When screening was unavailable there are no rows, so nothing can be read as passed.
+screening_decisions = Table(
+    "screening_decisions",
+    metadata,
+    _pk(),
+    Column("run_id", ForeignKey("runs.id"), nullable=False),
+    Column("attempt", Integer, nullable=False),
+    Column("source", String(30), nullable=False),
+    Column("item_id", String(64), nullable=False),
+    # SHA-256 of the preprocessed fields that were screened.
+    Column("content_hash", String(64), nullable=False),
+    Column("screener", String(50), nullable=False),
+    Column("screener_version", String(50), nullable=False),
+    # A classifier's score and the threshold it was held to. Rules have neither.
+    Column("score", Float),
+    Column("threshold", Float),
+    Column("decision", String(20), nullable=False),
+    Column("reason_code", String(64)),  # a short code, for a quarantine
+    Column("created_at", UtcDateTime, nullable=False),
+    UniqueConstraint("run_id", "attempt", "source", "item_id", name="uq_screening_decisions_once"),
+    _one_of("decision", ScreeningDecision, "decision"),
+    CheckConstraint(
+        "(decision = 'quarantine') = (reason_code IS NOT NULL)", name="reason_when_quarantined"
     ),
 )

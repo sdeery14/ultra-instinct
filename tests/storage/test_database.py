@@ -22,8 +22,9 @@ from ultra_instinct.storage.schema import Cadence
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MIGRATIONS = REPO_ROOT / "migrations"
 FIRST = "0001_runs_and_stage_results"
-HEAD = "0002_model_calls"
-REVISIONS = (FIRST, HEAD)
+SECOND = "0002_model_calls"
+HEAD = "0003_screening_decisions"
+REVISIONS = (FIRST, SECOND, HEAD)
 DAY = date(2026, 12, 14)
 
 
@@ -56,7 +57,12 @@ def test_an_empty_database_upgrades_to_the_head_revision(empty_engine: Engine) -
     database.upgrade(empty_engine)
     assert database.current_revision(empty_engine) == database.head_revision() == HEAD
     assert tables(empty_engine) == {*schema.metadata.tables, "alembic_version"}
-    assert set(schema.metadata.tables) == {"runs", "stage_results", "model_calls"}
+    assert set(schema.metadata.tables) == {
+        "runs",
+        "stage_results",
+        "model_calls",
+        "screening_decisions",
+    }
 
 
 def test_upgrade_then_downgrade_leaves_an_empty_database(empty_engine: Engine) -> None:
@@ -70,6 +76,9 @@ def test_upgrade_then_downgrade_leaves_an_empty_database(empty_engine: Engine) -
 
 
 def test_each_revision_can_be_stepped_down_and_up_again(engine: Engine) -> None:
+    database.downgrade(engine, SECOND)
+    assert database.current_revision(engine) == SECOND
+    assert tables(engine) == {"runs", "stage_results", "model_calls", "alembic_version"}
     database.downgrade(engine, FIRST)
     assert database.current_revision(engine) == FIRST
     assert tables(engine) == {"runs", "stage_results", "alembic_version"}
