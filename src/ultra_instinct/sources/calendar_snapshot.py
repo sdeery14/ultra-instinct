@@ -86,8 +86,11 @@ def _midnight(day: date, zone: ZoneInfo) -> datetime:
     return datetime.combine(day, time.min, tzinfo=zone).astimezone(UTC)
 
 
-def local_dates(event: dict[str, Any], zone: ZoneInfo) -> tuple[date, ...]:
-    """The local dates an event falls on, first to last, in the given time zone.
+def local_span(event: dict[str, Any], zone: ZoneInfo) -> tuple[date, date]:
+    """The first and the last local date an event falls on, in the given time zone.
+
+    Only the two ends are worked out, however long the event is: a snapshot may hold an
+    event that lasts for centuries.
 
     An all-day event's ``end`` is the day after its last day. A timed event that ends
     exactly at local midnight does not fall on the day that begins then.
@@ -108,14 +111,17 @@ def local_dates(event: dict[str, Any], zone: ZoneInfo) -> tuple[date, ...]:
         # The last moment the event occupies: just before its end, unless it has no length.
         last_moment = end - timedelta(microseconds=1) if end > start else end
         last = last_moment.astimezone(zone).date()
-    return tuple(first + timedelta(days=n) for n in range((last - first).days + 1))
+    return first, last
 
 
 def _starts_at(event: dict[str, Any], zone: ZoneInfo) -> datetime:
     """When an event starts, as an instant, so that events sort in start order. An
     all-day event starts when its first local date does."""
     if event["all_day"]:
-        return _midnight(date.fromisoformat(event["start"]), zone)
+        try:
+            return _midnight(date.fromisoformat(event["start"]), zone)
+        except OverflowError:  # the first day of year 1, east of Greenwich
+            return datetime.min.replace(tzinfo=UTC)
     return _instant(event["start"])
 
 
@@ -170,9 +176,14 @@ def _collect(data: bytes | None, now: datetime) -> SourceResult:
         return no(INVALID)
     if not first_covered <= today <= last_covered:
         return no(WRONG_WINDOW)
-    wanted = {today + timedelta(days=n) for n in range(DAYS)}
+    last_wanted = today + timedelta(days=DAYS - 1)
+
+    def wanted(event: dict[str, Any]) -> bool:
+        first, last = local_span(event, zone)
+        return first <= last_wanted and last >= today
+
     try:
-        events = [e for e in content["events"] if wanted.intersection(local_dates(e, zone))]
+        events = [event for event in content["events"] if wanted(event)]
         events.sort(key=lambda e: _starts_at(e, zone))  # stable: ties keep the file's order
         return SourceResult(
             Source.CALENDAR,
@@ -182,12 +193,13 @@ def _collect(data: bytes | None, now: datetime) -> SourceResult:
                 "timezone": content["timezone"],
                 "generated_at": content["generated_at"],
                 "first_date": today.isoformat(),
-                "last_date": min(today + timedelta(days=DAYS - 1), last_covered).isoformat(),
+                "last_date": min(last_wanted, last_covered).isoformat(),
             },
         )
-    except ValueError:
+    except (ValueError, OverflowError):
         # Valid against the schema, yet not usable: an event that ends before it starts,
-        # or two events with one identifier. The schema cannot express either.
+        # two events with one identifier, or a time at the very edge of the calendar that
+        # has no local date. The schema cannot express any of these.
         return no(INVALID)
 
 

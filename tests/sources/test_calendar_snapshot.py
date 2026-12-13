@@ -9,6 +9,7 @@ import io
 import json
 import os
 import socket
+import time
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -355,27 +356,30 @@ def days(*numbers: int) -> tuple[date, ...]:
 def test_an_event_falls_on_the_right_local_dates(
     event: dict[str, Any], expected: tuple[date, ...]
 ) -> None:
-    assert calendar.local_dates(event, NEW_YORK) == expected
+    # Every date from the first to the last, as the cases list them.
+    assert calendar.local_span(event, NEW_YORK) == (expected[0], expected[-1])
+    assert len(expected) == (expected[-1] - expected[0]).days + 1
 
 
 def test_the_local_dates_depend_on_the_time_zone() -> None:
     event = timed("e", "2026-12-14T23:00:00Z", "2026-12-15T01:00:00Z")
-    assert calendar.local_dates(event, NEW_YORK) == days(14)  # 18:00 to 20:00
-    assert calendar.local_dates(event, ZoneInfo("UTC")) == days(14, 15)
-    assert calendar.local_dates(event, ZoneInfo("Asia/Tokyo")) == days(15)  # 08:00 to 10:00
+    assert calendar.local_span(event, NEW_YORK) == (TODAY, TODAY)  # 18:00 to 20:00
+    assert calendar.local_span(event, ZoneInfo("UTC")) == (TODAY, date(2026, 12, 15))
+    tokyo = calendar.local_span(event, ZoneInfo("Asia/Tokyo"))  # 08:00 to 10:00
+    assert tokyo == (date(2026, 12, 15), date(2026, 12, 15))
 
 
 def test_local_dates_are_right_on_the_days_the_clocks_change() -> None:
     # Clocks go forward at 02:00 on 14 March 2027: local midnight moves from 05:00 to
     # 04:00 UTC. An event from 04:30 to 05:30 UTC on the 15th is 00:30 to 01:30 local.
     event = timed("e", "2027-03-15T04:30:00Z", "2027-03-15T05:30:00Z")
-    assert calendar.local_dates(event, NEW_YORK) == (date(2027, 3, 15),)
+    assert calendar.local_span(event, NEW_YORK) == (date(2027, 3, 15), date(2027, 3, 15))
     # The day before the change, the same UTC times are 23:30 to 00:30 local.
     event = timed("e", "2027-03-14T04:30:00Z", "2027-03-14T05:30:00Z")
-    assert calendar.local_dates(event, NEW_YORK) == (date(2027, 3, 13), date(2027, 3, 14))
+    assert calendar.local_span(event, NEW_YORK) == (date(2027, 3, 13), date(2027, 3, 14))
     # Clocks go back on 1 November 2026: that local day is 25 hours long.
     event = timed("e", "2026-11-01T04:00:00Z", "2026-11-02T05:00:00Z")
-    assert calendar.local_dates(event, NEW_YORK) == (date(2026, 11, 1),)
+    assert calendar.local_span(event, NEW_YORK) == (date(2026, 11, 1), date(2026, 11, 1))
 
 
 # --- today and the next two days --------------------------------------------------------------
@@ -427,6 +431,49 @@ def test_the_three_days_are_counted_from_today_not_from_the_window(tmp_path: Pat
         window_start="2026-12-07",
     )
     assert ids(collected(tmp_path, document)) == ["today"]
+
+
+def test_an_event_of_any_length_costs_no_more_than_a_short_one(tmp_path: Path) -> None:
+    # The contract bounds how many events there are, not how long one lasts. Two hundred
+    # that span every date there is are judged by their two ends, not day by day.
+    forever = [all_day(f"a{n}", "0001-01-01", "9999-12-31") for n in range(100)]
+    forever += [timed(f"t{n}", "0002-01-01T00:00:00Z", "9998-12-31T00:00:00Z") for n in range(100)]
+    started = time.perf_counter()
+    result = collected(tmp_path, snapshot_of(*forever))
+    elapsed = time.perf_counter() - started
+    assert len(ids(result)) == 200
+    # Day by day this took minutes; by its ends it takes a fraction of a second.
+    assert elapsed < 5
+    assert calendar.local_span(forever[0], NEW_YORK) == (date(1, 1, 1), date(9999, 12, 30))
+
+
+@pytest.mark.parametrize("zone", ["America/New_York", "Asia/Tokyo", "UTC"])
+def test_an_all_day_event_from_the_first_date_there_is_can_be_sorted(
+    tmp_path: Path, zone: str
+) -> None:
+    document = snapshot_of(
+        timed("today", "2026-12-14T15:00:00Z", "2026-12-14T16:00:00Z"),
+        all_day("always", "0001-01-01", "9999-12-31"),
+        timezone=zone,
+    )
+    assert ids(collected(tmp_path, document)) == ["always", "today"]
+
+
+@pytest.mark.parametrize(
+    ("zone", "start", "end"),
+    [
+        # Midnight UTC on the first day of year 1 is the evening before in New York.
+        ("America/New_York", "0001-01-01T00:00:00Z", "2026-12-14T16:00:00Z"),
+        # The last evening of year 9999 UTC is the next morning in Tokyo.
+        ("Asia/Tokyo", "2026-12-14T15:00:00Z", "9999-12-31T23:00:00Z"),
+    ],
+)
+def test_a_time_with_no_local_date_makes_the_snapshot_unusable(
+    tmp_path: Path, zone: str, start: str, end: str
+) -> None:
+    document = snapshot_of(timed("edge", start, end), timezone=zone)
+    result = collected(tmp_path, document)
+    assert (result.available, result.reason_code) == (False, "invalid")
 
 
 # --- one file, read-only, and no network ------------------------------------------------------
