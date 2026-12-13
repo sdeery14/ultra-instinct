@@ -94,7 +94,8 @@ _OUTLINE_SHAPES = (
     re.compile(r"[a0_.+-]+@[a0_-]+(?:\.[a0_-]+)+"),
     # A bare domain: labels joined by dots, ending in two or more letters. It also
     # catches a file name, and a sentence that runs into the next one without a space.
-    re.compile(r"(?<![a0_.])(?:[a0](?:[a0_-]*[a0])?\.)+a{2,}"),
+    # A dot may come straight before it: an ellipsis does not hide the domain after it.
+    re.compile(r"(?<![a0_])(?:[a0](?:[a0_-]*[a0])?\.)+a{2,}"),
 )
 
 
