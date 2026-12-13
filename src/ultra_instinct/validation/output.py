@@ -77,9 +77,11 @@ _LINK_SHAPES = (
     re.compile(r"\b(?:https?|ftp|file|mailto|javascript|vbscript|data|tel|sms)\s*:"),
     re.compile(r"\bhxxps?\b"),
     re.compile(r"\bwww\d*\."),
-    # An IPv4 address. A full stop may follow it, as at the end of a sentence, but not a
-    # further number: five numbers joined by dots are a version, not an address.
-    re.compile(r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?!\w|\.\d)"),
+    # An IPv4 address. Punctuation may stand on either side of it: a full stop, an
+    # ellipsis, an underscore or other emphasis marks do not hide it. A letter or a digit
+    # may not, and nor may a further number joined by a dot: five numbers joined by dots
+    # are a version, not an address.
+    re.compile(r"(?<![^\W_])(?<!\d\.)\d{1,3}(?:\.\d{1,3}){3}(?![^\W_]|\.\d)"),
     # An IPv6 address in brackets, as it appears in a web address.
     re.compile(r"\[[0-9a-f:]{2,}\]"),
     # A dot written so that it does not look like one.

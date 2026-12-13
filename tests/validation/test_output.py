@@ -239,6 +239,67 @@ def test_an_email_address_is_rejected() -> None:
 FULLWIDTH_ADDRESS = "".join(chr(ord(c) + 0xFEE0) if "!" <= c <= "~" else c for c in "example.org")
 
 
+# Every way raised in review of setting an address off from the words around it. A bare
+# domain and an IPv4 address are held to the same list, so the two shapes stay in step.
+BOUNDARIES = [
+    ("", ""),
+    ("", "."),
+    ("", "..."),
+    ("...", ""),
+    (".", ""),
+    ("\u2026", ""),
+    ("", "\u2026"),
+    ("_", "_"),
+    ("__", "__"),
+    ("*", "*"),
+    ("**", "**"),
+    ("`", "`"),
+    ("(", ")"),
+    ("[", "]"),
+    ("<", ">"),
+    ('"', '"'),
+    ("'", "'"),
+    ("\u201c", "\u201d"),
+    ("-", "-"),
+    ("~", "~"),
+    ("", ","),
+    ("", ";"),
+    ("", ":"),
+    ("", "?"),
+    ("", "!"),
+    ("", "/"),
+    ("_", "."),
+    ("...", "_"),
+]
+
+
+@pytest.mark.parametrize("address", ["example.org", "sub.example.co.uk", "192.0.2.10"])
+@pytest.mark.parametrize(("before", "after"), BOUNDARIES)
+def test_no_punctuation_around_an_address_hides_it(address: str, before: str, after: str) -> None:
+    for text in (
+        f"Connect to {before}{address}{after} for details.",
+        f"Connect to {before}{address}{after}",
+        f"{before}{address}{after} is where to look.",
+    ):
+        assert rules.resembles_a_link(text), text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Version 1.2.3.4.5 is out.",
+        "Build 10.0.26300.1 shipped.",
+        "Section 1.2.3 applies.",
+        "It scored 3.5 of 10.0 points.",
+        "See item 12.34.56.7890 in the list.",
+        "This is _very_ important.",
+        "A snake_case name is fine.",
+    ],
+)
+def test_numbers_and_emphasis_that_are_not_addresses_still_pass(text: str) -> None:
+    assert not rules.resembles_a_link(text), text
+
+
 @pytest.mark.parametrize(
     "text",
     [
