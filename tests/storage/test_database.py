@@ -6,20 +6,24 @@ Ported from AI Briefing's ``tests/storage/test_migrations.py``.
 
 import re
 from collections.abc import Iterator
+from datetime import date
 from pathlib import Path
 
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
 from sqlalchemy import CheckConstraint, Engine, inspect, text
+from sqlalchemy.engine import Connection
 from sqlalchemy.exc import IntegrityError, OperationalError
 
-from ultra_instinct.storage import database, schema
+from ultra_instinct.storage import database, ledger, schema
+from ultra_instinct.storage.schema import Cadence
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MIGRATIONS = REPO_ROOT / "migrations"
 HEAD = "0001_runs_and_stage_results"
 REVISIONS = (HEAD,)
+DAY = date(2026, 12, 14)
 
 
 @pytest.fixture
@@ -122,16 +126,29 @@ def test_foreign_keys_are_enforced(engine: Engine) -> None:
         )
 
 
-def test_a_write_transaction_takes_its_lock_at_the_start(engine: Engine) -> None:
+def first_statement(connection: Connection) -> str:
+    """The first thing sent to SQLite on a connection that has not begun a transaction."""
     statements: list[str] = []
+    raw = connection.connection.driver_connection
+    assert raw is not None
+    raw.set_trace_callback(statements.append)
+    connection.execute(text("SELECT 1"))
+    raw.set_trace_callback(None)
+    return statements[0]
+
+
+def test_a_write_transaction_takes_its_lock_at_the_start(engine: Engine) -> None:
+    # Any connection that has not said it only reads is treated as a writer.
     with engine.connect() as connection:
-        raw = connection.connection.driver_connection
-        assert raw is not None
-        raw.set_trace_callback(statements.append)
-        with connection.begin():
-            connection.execute(text("SELECT 1"))
-        raw.set_trace_callback(None)
-    assert statements[0] == "BEGIN IMMEDIATE"
+        assert first_statement(connection) == "BEGIN IMMEDIATE"
+
+
+def test_a_reading_transaction_takes_no_write_lock(engine: Engine) -> None:
+    with database.reading(engine) as connection:
+        assert first_statement(connection) == "BEGIN"
+    # The mark belongs to that connection only: the next one from the pool is a writer.
+    with engine.connect() as connection:
+        assert first_statement(connection) == "BEGIN IMMEDIATE"
 
 
 def test_there_is_one_writer_at_a_time(database_file: Path) -> None:
@@ -139,13 +156,30 @@ def test_there_is_one_writer_at_a_time(database_file: Path) -> None:
     second = database.create_database_engine(database_file, busy_timeout_ms=50)
     try:
         database.upgrade(first)
-        with first.begin():
+        with first.begin() as writer:
+            writer.execute(
+                text(
+                    "INSERT INTO runs (cadence, local_date, timezone, attempt, started_at, "
+                    "status, application_version, configuration_hash) VALUES ('daily', "
+                    "'2026-12-14', 'UTC', 1, '2026-12-14T11:30:00.000000+00:00', 'running', "
+                    "'0.0.0', :hash)"
+                ),
+                {"hash": "a" * 64},
+            )
             # The second writer waits for the busy timeout and is then refused.
             with pytest.raises(OperationalError, match="locked"), second.begin():
                 pass
-            # A reader is not blocked by the writer: that is what WAL is for.
-            with second.connect() as reader:
-                reader.connection.driver_connection.execute("SELECT count(*) FROM runs")  # type: ignore[union-attr]
+            # A connection not marked as reading is treated as a writer, to be safe.
+            with pytest.raises(OperationalError, match="locked"), second.connect() as unmarked:
+                unmarked.execute(text("SELECT 1"))
+            # A reader is not held up by the writer, which is what WAL is for, and sees
+            # the last committed state: the uncommitted run is not there.
+            with database.reading(second) as reader:
+                assert reader.execute(text("SELECT count(*) FROM runs")).scalar_one() == 0
+            assert database.current_revision(second) == HEAD
+            assert ledger.read_run(second, cadence=Cadence.DAILY, local_date=DAY) is None
+        record = ledger.read_run(second, cadence=Cadence.DAILY, local_date=DAY)
+        assert record is not None
         with second.begin() as connection:
             connection.execute(text("SELECT 1"))
     finally:

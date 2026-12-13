@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import Engine, insert, select, update
 
-from ultra_instinct.storage import schema
+from ultra_instinct.storage import database, schema
 from ultra_instinct.storage.schema import BriefingStatus, Cadence, RunStatus, Stage, StageStatus
 
 Clock = Callable[[], datetime]
@@ -211,6 +211,11 @@ def record_stage(
     error: BaseException | None = None,
 ) -> None:
     """Record how one stage of the current attempt ended. Each stage is recorded once."""
+    if started_at.tzinfo is None or ended_at.tzinfo is None:
+        raise LedgerError("a stage's times need a time zone")
+    # Two times in the same zone are compared and subtracted by their wall clocks, which
+    # is wrong across a clock change. In UTC they are instants.
+    started_at, ended_at = started_at.astimezone(UTC), ended_at.astimezone(UTC)
     if ended_at < started_at:
         raise LedgerError("a stage cannot end before it starts")
     if input_hash is not None:
@@ -289,7 +294,7 @@ def fail_run(engine: Engine, *, run_id: int, error: BaseException, clock: Clock 
 def read_run(engine: Engine, *, cadence: Cadence, local_date: date) -> RunRecord | None:
     """What is on record for this key, with the stage results of every attempt."""
     runs, results = schema.runs, schema.stage_results
-    with engine.connect() as connection:
+    with database.reading(engine) as connection:
         run = connection.execute(
             select(runs).where(runs.c.cadence == cadence.value, runs.c.local_date == local_date)
         ).one_or_none()

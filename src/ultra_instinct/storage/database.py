@@ -5,10 +5,18 @@ timeout and WAL. A write transaction takes its lock at ``BEGIN`` (``BEGIN IMMEDI
 so two writers cannot both read and then collide on the write: the second waits for the
 busy timeout and then fails.
 
-Ported from AI Briefing's ``storage/database.py``.
+A transaction that only reads must not take that lock, or it would wait behind a writer
+and WAL would buy nothing. Code that only reads uses :func:`reading`, which begins a
+plain deferred transaction. Everything else gets ``BEGIN IMMEDIATE``, so forgetting to
+say "this only reads" costs waiting, never a lost write.
+
+Ported from AI Briefing's ``storage/database.py``, which begins every transaction
+immediately; the read path is added here.
 """
 
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -60,10 +68,26 @@ def create_database_engine(
             cursor.close()
 
     @event.listens_for(engine, "begin")
-    def _begin_immediate(connection: Connection) -> None:
-        connection.exec_driver_sql("BEGIN IMMEDIATE")
+    def _begin(connection: Connection) -> None:
+        reads_only = connection.get_execution_options().get(_READ_ONLY, False)
+        connection.exec_driver_sql("BEGIN" if reads_only else "BEGIN IMMEDIATE")
 
     return engine
+
+
+_READ_ONLY = "ultra_instinct_read_only"
+
+
+@contextmanager
+def reading(engine: Engine) -> Iterator[Connection]:
+    """A connection for a transaction that only reads.
+
+    It takes no write lock, so it is not held up by a writer and sees the last committed
+    state. A write attempted on it is still a write to SQLite; this is for code that has
+    none.
+    """
+    with engine.connect().execution_options(**{_READ_ONLY: True}) as connection:
+        yield connection
 
 
 def settings(connection: Connection) -> dict[str, Any]:
@@ -113,7 +137,7 @@ def downgrade(engine: Engine, revision: str) -> None:
 
 
 def current_revision(engine: Engine) -> str | None:
-    with engine.connect() as connection:
+    with reading(engine) as connection:
         return MigrationContext.configure(connection).get_current_revision()
 
 

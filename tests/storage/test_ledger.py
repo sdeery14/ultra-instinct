@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import Engine, func, select, text
@@ -344,6 +345,70 @@ def test_a_stage_cannot_end_before_it_starts(engine: Engine, clock: Clock) -> No
     started = start(engine, clock)
     with pytest.raises(LedgerError, match="before it starts"):
         stage(engine, started.run_id, ended_at=NOW - timedelta(seconds=1))
+
+
+NEW_YORK = ZoneInfo(ZONE)
+
+
+@pytest.mark.parametrize(
+    ("started_at", "ended_at"),
+    [
+        # Clocks go back at 02:00 on 1 November 2026: 01:59:59 in summer time is followed,
+        # two seconds later, by 01:00:01 in winter time. The wall clock went backwards.
+        (
+            datetime(2026, 11, 1, 1, 59, 59, tzinfo=NEW_YORK, fold=0),
+            datetime(2026, 11, 1, 1, 0, 1, tzinfo=NEW_YORK, fold=1),
+        ),
+        # Clocks go forward at 02:00 on 14 March 2027: 01:59:59 is followed, two seconds
+        # later, by 03:00:01. The wall clock jumped an hour.
+        (
+            datetime(2027, 3, 14, 1, 59, 59, tzinfo=NEW_YORK),
+            datetime(2027, 3, 14, 3, 0, 1, tzinfo=NEW_YORK),
+        ),
+        # The same two seconds, stated in two different zones.
+        (
+            datetime(2026, 12, 14, 6, 30, 0, tzinfo=NEW_YORK),
+            datetime(2026, 12, 14, 11, 30, 2, tzinfo=UTC),
+        ),
+    ],
+    ids=["clocks go back", "clocks go forward", "two zones"],
+)
+def test_a_stages_duration_is_real_time_whatever_the_clock_on_the_wall_did(
+    engine: Engine, clock: Clock, started_at: datetime, ended_at: datetime
+) -> None:
+    assert ended_at.astimezone(UTC) - started_at.astimezone(UTC) == timedelta(seconds=2)
+    started = start(engine, clock)
+    stage(engine, started.run_id, started_at=started_at, ended_at=ended_at)
+    recorded = read(engine).stages[0]
+    assert recorded.duration_ms == 2000
+    assert recorded.ended_at - recorded.started_at == timedelta(seconds=2)
+    # Stored as the instant, in UTC. (Compared in UTC: a time in the repeated hour never
+    # equals a time in another zone.)
+    assert recorded.started_at == started_at.astimezone(UTC)
+    assert recorded.ended_at == ended_at.astimezone(UTC)
+
+
+def test_a_stage_that_really_ends_first_is_refused_across_a_clock_change(
+    engine: Engine, clock: Clock
+) -> None:
+    # The wall clock reads later, but the instant is two seconds earlier.
+    started = start(engine, clock)
+    with pytest.raises(LedgerError, match="before it starts"):
+        stage(
+            engine,
+            started.run_id,
+            started_at=datetime(2026, 11, 1, 1, 0, 1, tzinfo=NEW_YORK, fold=1),
+            ended_at=datetime(2026, 11, 1, 1, 59, 59, tzinfo=NEW_YORK, fold=0),
+        )
+
+
+@pytest.mark.parametrize("which", ["started_at", "ended_at"])
+def test_a_stages_times_need_a_time_zone(engine: Engine, clock: Clock, which: str) -> None:
+    started = start(engine, clock)
+    naive: dict[str, Any] = {which: datetime(2026, 12, 14, 11, 30)}
+    with pytest.raises(LedgerError, match="time zone"):
+        stage(engine, started.run_id, **naive)
+    assert rows(engine)["stage_results"] == 0
 
 
 def test_a_skipped_stage_needs_a_reason(engine: Engine, clock: Clock) -> None:
