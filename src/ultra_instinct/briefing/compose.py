@@ -10,7 +10,9 @@ reduced to the fields the contract has, unchanged.
 
 **A quarantined item is replaced by a notice.** The notice gives the item's identifier,
 its source and its position in that source's list. The item's text and its links are
-nowhere in the document, and a note may not cite it.
+nowhere in the document, and a note may not cite it. The contract has room for fifty
+notices. When more items than that are held back, every one of them is still left out,
+the first fifty are listed, and the reason given to the reader states the full number.
 
 **Every link is a field of a collected item.** This module writes no address of its own,
 and checks before returning that each one in the document was collected.
@@ -51,6 +53,7 @@ _PURCHASE_FIELDS = ("item_id", "name", "priority", "quantity_to_buy", "line_tota
 _NOTE_FIELDS = ("note_id", "kind", "text", "cites")
 _REASON_LIMIT = 200  # the contract's limit for one reason
 _REASONS_LIMIT = 10
+_NOTICES_LIMIT = 50  # the contract's limit for quarantine notices
 
 ItemKey = tuple[Source, str]
 
@@ -222,8 +225,13 @@ def compose(
         if not result.available:
             why.append(_capped(f"{name}: {sections[source.value]['unavailable_reason']}"))
     if notices:
-        count = "one item" if len(notices) == 1 else f"{len(notices)} items"
-        why.append(f"Screening held back {count}.")
+        held_back = len(notices)
+        count = "one item" if held_back == 1 else f"{held_back} items"
+        if held_back > _NOTICES_LIMIT:
+            notices = notices[:_NOTICES_LIMIT]
+            why.append(f"Screening held back {count}; the first {_NOTICES_LIMIT} are listed.")
+        else:
+            why.append(f"Screening held back {count}.")
     why += [_capped(reason) for reason in reasons]
 
     placed = _placed_notes(notes, shown_items)

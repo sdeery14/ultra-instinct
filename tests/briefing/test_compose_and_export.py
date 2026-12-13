@@ -404,6 +404,59 @@ def test_a_briefing_of_nothing_but_notices_is_degraded_not_empty() -> None:
     assert "Marker-Held" not in text_of(document)
 
 
+def many_events(count: int) -> SourceResult:
+    return SourceResult(
+        Source.CALENDAR,
+        available=True,
+        items=tuple(
+            Item(
+                f"e{n}",
+                Source.CALENDAR,
+                ItemKind.EVENT,
+                {
+                    "item_id": f"e{n}",
+                    "title": f"Marker-Event-{n:03d}-end",
+                    "start": "2026-12-14T15:00:00Z",
+                    "end": "2026-12-14T16:00:00Z",
+                    "all_day": False,
+                    "calendar_label": "Personal",
+                },
+            )
+            for n in range(1, count + 1)
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    ("held", "listed", "reason"),
+    [
+        (49, 49, "Screening held back 49 items."),
+        (50, 50, "Screening held back 50 items."),
+        (51, 50, "Screening held back 51 items; the first 50 are listed."),
+        (200, 50, "Screening held back 200 items; the first 50 are listed."),
+    ],
+)
+def test_more_held_items_than_the_contract_has_notices_for_still_exports(
+    tmp_path: Path, held: int, listed: int, reason: str
+) -> None:
+    # The calendar contract allows 200 events and this one allows 50 notices.
+    calendar = many_events(200)
+    quarantined = {(Source.CALENDAR, f"e{n}") for n in range(1, held + 1)}
+    document = composed([AI_GONE, calendar, PURCHASES_GONE], quarantined=quarantined)
+    notices = document["quarantine_notices"]
+    assert [notice["item_id"] for notice in notices] == [f"e{n}" for n in range(1, listed + 1)]
+    assert notices[-1]["label"] == f"Calendar event {listed} of 200 was held back by screening."
+    assert document["status"] == "degraded"
+    assert reason in document["degraded_reasons"]
+    # Every held item is left out, listed or not, and every other event is shown.
+    written = text_of(document)
+    for n in range(1, held + 1):
+        assert f"Marker-Event-{n:03d}-end" not in written
+    shown = [event["item_id"] for event in document["sections"]["calendar"]["events"]]
+    assert shown == [f"e{n}" for n in range(held + 1, 201)]
+    export(document, tmp_path / "export")
+
+
 def test_an_identifier_is_quarantined_only_in_the_source_named(results: list[SourceResult]) -> None:
     document = composed(results, quarantined={(Source.CALENDAR, "i1"), (Source.PURCHASES, "e1")})
     assert document["status"] == "ready"
