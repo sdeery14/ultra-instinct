@@ -1,0 +1,339 @@
+{
+  "today": "2026-12-14",
+  "balance_as_of": "2026-12-01",
+  "balance_stale": false,
+  "recent_purchases_total": {
+    "amount": "7.20",
+    "minor": 720,
+    "currency": "USD"
+  },
+  "lower_bound": true,
+  "unpriced_count": 1,
+  "unpriced_ahead": false,
+  "optimistic": {
+    "contingency_pct": 0,
+    "opening_balance": {
+      "amount": "30.00",
+      "minor": 3000,
+      "currency": "USD"
+    },
+    "spendable": {
+      "amount": "30.00",
+      "minor": 3000,
+      "currency": "USD"
+    },
+    "reserve_shortfall": {
+      "amount": "0.00",
+      "minor": 0,
+      "currency": "USD"
+    },
+    "blocked": false,
+    "recovery_month": null,
+    "scheduled_total": {
+      "amount": "102.00",
+      "minor": 10200,
+      "currency": "USD"
+    },
+    "months": [
+      {
+        "month": "2026-12-01",
+        "opening": {
+          "amount": "30.00",
+          "minor": 3000,
+          "currency": "USD"
+        },
+        "contribution": {
+          "amount": "40.00",
+          "minor": 4000,
+          "currency": "USD"
+        },
+        "overrides": [],
+        "purchases": [
+          {
+            "item_id": "00000000-0000-4000-8000-000000000001",
+            "name": "Example bench vice",
+            "qty": 1,
+            "cost": {
+              "amount": "45.00",
+              "minor": 4500,
+              "currency": "USD"
+            },
+            "stale": false
+          },
+          {
+            "item_id": "00000000-0000-4000-8000-000000000002",
+            "name": "Example sandpaper pack",
+            "qty": 3,
+            "cost": {
+              "amount": "19.50",
+              "minor": 1950,
+              "currency": "USD"
+            },
+            "stale": false
+          }
+        ],
+        "closing": {
+          "amount": "5.50",
+          "minor": 550,
+          "currency": "USD"
+        },
+        "blocked": false,
+        "stale": false
+      },
+      {
+        "month": "2027-01-01",
+        "opening": {
+          "amount": "5.50",
+          "minor": 550,
+          "currency": "USD"
+        },
+        "contribution": {
+          "amount": "40.00",
+          "minor": 4000,
+          "currency": "USD"
+        },
+        "overrides": [],
+        "purchases": [
+          {
+            "item_id": "00000000-0000-4000-8000-000000000004",
+            "name": "Example fuel line",
+            "qty": 3,
+            "cost": {
+              "amount": "37.50",
+              "minor": 3750,
+              "currency": "USD"
+            },
+            "stale": true
+          }
+        ],
+        "closing": {
+          "amount": "8.00",
+          "minor": 800,
+          "currency": "USD"
+        },
+        "blocked": false,
+        "stale": true
+      }
+    ],
+    "items": [
+      {
+        "item_id": "00000000-0000-4000-8000-000000000001",
+        "name": "Example bench vice",
+        "unit": "each",
+        "priority": 1,
+        "qty": 1,
+        "unit_price": {
+          "amount": "45.00",
+          "minor": 4500,
+          "currency": "USD"
+        },
+        "cost": {
+          "amount": "45.00",
+          "minor": 4500,
+          "currency": "USD"
+        },
+        "status": "scheduled",
+        "month": "2026-12-01",
+        "stale": false
+      },
+      {
+        "item_id": "00000000-0000-4000-8000-000000000002",
+        "name": "Example sandpaper pack",
+        "unit": "each",
+        "priority": 2,
+        "qty": 3,
+        "unit_price": {
+          "amount": "6.50",
+          "minor": 650,
+          "currency": "USD"
+        },
+        "cost": {
+          "amount": "19.50",
+          "minor": 1950,
+          "currency": "USD"
+        },
+        "status": "scheduled",
+        "month": "2026-12-01",
+        "stale": false
+      },
+      {
+        "item_id": "00000000-0000-4000-8000-000000000004",
+        "name": "Example fuel line",
+        "unit": "each",
+        "priority": 3,
+        "qty": 3,
+        "unit_price": {
+          "amount": "12.50",
+          "minor": 1250,
+          "currency": "USD"
+        },
+        "cost": {
+          "amount": "37.50",
+          "minor": 3750,
+          "currency": "USD"
+        },
+        "status": "scheduled",
+        "month": "2027-01-01",
+        "stale": true
+      }
+    ]
+  },
+  "conservative": {
+    "contingency_pct": 10,
+    "opening_balance": {
+      "amount": "30.00",
+      "minor": 3000,
+      "currency": "USD"
+    },
+    "spendable": {
+      "amount": "30.00",
+      "minor": 3000,
+      "currency": "USD"
+    },
+    "reserve_shortfall": {
+      "amount": "0.00",
+      "minor": 0,
+      "currency": "USD"
+    },
+    "blocked": false,
+    "recovery_month": null,
+    "scheduled_total": {
+      "amount": "70.95",
+      "minor": 7095,
+      "currency": "USD"
+    },
+    "months": [
+      {
+        "month": "2026-12-01",
+        "opening": {
+          "amount": "30.00",
+          "minor": 3000,
+          "currency": "USD"
+        },
+        "contribution": {
+          "amount": "40.00",
+          "minor": 4000,
+          "currency": "USD"
+        },
+        "overrides": [],
+        "purchases": [
+          {
+            "item_id": "00000000-0000-4000-8000-000000000001",
+            "name": "Example bench vice",
+            "qty": 1,
+            "cost": {
+              "amount": "49.50",
+              "minor": 4950,
+              "currency": "USD"
+            },
+            "stale": false
+          }
+        ],
+        "closing": {
+          "amount": "20.50",
+          "minor": 2050,
+          "currency": "USD"
+        },
+        "blocked": false,
+        "stale": false
+      },
+      {
+        "month": "2027-01-01",
+        "opening": {
+          "amount": "20.50",
+          "minor": 2050,
+          "currency": "USD"
+        },
+        "contribution": {
+          "amount": "40.00",
+          "minor": 4000,
+          "currency": "USD"
+        },
+        "overrides": [],
+        "purchases": [
+          {
+            "item_id": "00000000-0000-4000-8000-000000000002",
+            "name": "Example sandpaper pack",
+            "qty": 3,
+            "cost": {
+              "amount": "21.45",
+              "minor": 2145,
+              "currency": "USD"
+            },
+            "stale": false
+          }
+        ],
+        "closing": {
+          "amount": "39.05",
+          "minor": 3905,
+          "currency": "USD"
+        },
+        "blocked": false,
+        "stale": false
+      }
+    ],
+    "items": [
+      {
+        "item_id": "00000000-0000-4000-8000-000000000001",
+        "name": "Example bench vice",
+        "unit": "each",
+        "priority": 1,
+        "qty": 1,
+        "unit_price": {
+          "amount": "45.00",
+          "minor": 4500,
+          "currency": "USD"
+        },
+        "cost": {
+          "amount": "49.50",
+          "minor": 4950,
+          "currency": "USD"
+        },
+        "status": "scheduled",
+        "month": "2026-12-01",
+        "stale": false
+      },
+      {
+        "item_id": "00000000-0000-4000-8000-000000000002",
+        "name": "Example sandpaper pack",
+        "unit": "each",
+        "priority": 2,
+        "qty": 3,
+        "unit_price": {
+          "amount": "6.50",
+          "minor": 650,
+          "currency": "USD"
+        },
+        "cost": {
+          "amount": "21.45",
+          "minor": 2145,
+          "currency": "USD"
+        },
+        "status": "scheduled",
+        "month": "2027-01-01",
+        "stale": false
+      },
+      {
+        "item_id": "00000000-0000-4000-8000-000000000004",
+        "name": "Example fuel line",
+        "unit": "each",
+        "priority": 3,
+        "qty": 3,
+        "unit_price": {
+          "amount": "12.50",
+          "minor": 1250,
+          "currency": "USD"
+        },
+        "cost": {
+          "amount": "41.25",
+          "minor": 4125,
+          "currency": "USD"
+        },
+        "status": "beyond_horizon",
+        "month": null,
+        "stale": true
+      }
+    ]
+  },
+  "disclaimer": "Planning projection from your inputs; not financial advice."
+}
