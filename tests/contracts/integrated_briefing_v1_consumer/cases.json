@@ -1,0 +1,125 @@
+{
+  "_comment": "What a consumer does with Ultra Instinct's export file at a given moment (ADR-003 decision 4). 'file' is relative to tests/contracts, or null when there is no file. 'now' is the consumer's clock. 'outcome' is render or omit; 'reason' says why. Every valid/ and invalid/ file in integrated_briefing_v1/manifest.json is also a case, at the moment in 'default_now': a valid file is rendered unless its status is empty, and an invalid file is omitted as invalid. All content is synthetic.",
+  "default_now": "2026-12-14T17:00:00Z",
+  "cases": [
+    {
+      "name": "today's briefing",
+      "file": "integrated_briefing_v1/valid/ready_typical.json",
+      "now": "2026-12-14T17:00:00Z",
+      "outcome": "render",
+      "reason": "accepted"
+    },
+    {
+      "name": "a briefing with no synthesis notes, as in M1",
+      "file": "integrated_briefing_v1/valid/ready_no_synthesis.json",
+      "now": "2026-12-14T17:00:00Z",
+      "outcome": "render",
+      "reason": "accepted"
+    },
+    {
+      "name": "a degraded briefing with an unavailable source is still shown, with its reasons",
+      "file": "integrated_briefing_v1/valid/degraded_source_unavailable.json",
+      "now": "2026-12-14T17:00:00Z",
+      "outcome": "render",
+      "reason": "accepted"
+    },
+    {
+      "name": "a degraded briefing with a held-back item is still shown, with a notice",
+      "file": "integrated_briefing_v1/valid/degraded_quarantine.json",
+      "now": "2026-12-14T17:00:00Z",
+      "outcome": "render",
+      "reason": "accepted"
+    },
+    {
+      "name": "text that looks like markup is valid data and is shown escaped",
+      "file": "integrated_briefing_v1/valid/ready_text_with_markup.json",
+      "now": "2026-12-14T17:00:00Z",
+      "outcome": "render",
+      "reason": "accepted"
+    },
+    {
+      "name": "an empty briefing is left out",
+      "file": "integrated_briefing_v1/valid/empty.json",
+      "now": "2026-12-14T17:00:00Z",
+      "outcome": "omit",
+      "reason": "empty"
+    },
+    {
+      "name": "no export file",
+      "file": null,
+      "now": "2026-12-14T17:00:00Z",
+      "outcome": "omit",
+      "reason": "missing"
+    },
+    {
+      "name": "yesterday's briefing, the next morning",
+      "file": "integrated_briefing_v1/valid/ready_typical.json",
+      "now": "2026-12-15T12:00:00Z",
+      "outcome": "omit",
+      "reason": "stale"
+    },
+    {
+      "name": "a briefing from last week",
+      "file": "integrated_briefing_v1/valid/ready_typical.json",
+      "now": "2026-12-21T17:00:00Z",
+      "outcome": "omit",
+      "reason": "stale"
+    },
+    {
+      "name": "late evening in the briefing's time zone is still the same day, though UTC has moved on",
+      "file": "integrated_briefing_v1/valid/ready_typical.json",
+      "now": "2026-12-15T04:30:00Z",
+      "outcome": "render",
+      "reason": "accepted"
+    },
+    {
+      "name": "just after midnight in the briefing's time zone it is stale",
+      "file": "integrated_briefing_v1/valid/ready_typical.json",
+      "now": "2026-12-15T05:00:00Z",
+      "outcome": "omit",
+      "reason": "stale"
+    },
+    {
+      "name": "the evening before in the briefing's time zone, though UTC is already on the briefing's date",
+      "file": "integrated_briefing_v1/valid/ready_typical.json",
+      "now": "2026-12-14T03:00:00Z",
+      "outcome": "omit",
+      "reason": "future"
+    },
+    {
+      "name": "the consumer's own time zone does not matter",
+      "file": "integrated_briefing_v1/valid/ready_typical.json",
+      "now": "2026-12-15T10:00:00+09:00",
+      "outcome": "render",
+      "reason": "accepted"
+    },
+    {
+      "name": "a file cut off part-way",
+      "file": "integrated_briefing_v1_consumer/truncated.json",
+      "now": "2026-12-14T17:00:00Z",
+      "outcome": "omit",
+      "reason": "not_json"
+    },
+    {
+      "name": "a time zone that fits the pattern but does not exist",
+      "file": "integrated_briefing_v1_consumer/unknown_timezone.json",
+      "now": "2026-12-14T17:00:00Z",
+      "outcome": "omit",
+      "reason": "invalid"
+    },
+    {
+      "name": "a document that breaks the schema",
+      "file": "integrated_briefing_v1/invalid/wrong_schema_version.json",
+      "now": "2026-12-14T17:00:00Z",
+      "outcome": "omit",
+      "reason": "invalid"
+    },
+    {
+      "name": "an empty briefing from yesterday is stale before it is empty",
+      "file": "integrated_briefing_v1/valid/empty.json",
+      "now": "2026-12-15T17:00:00Z",
+      "outcome": "omit",
+      "reason": "stale"
+    }
+  ]
+}
