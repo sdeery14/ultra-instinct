@@ -1,0 +1,104 @@
+# Ultra Instinct's settings: what may enter a prompt, which model is used, what it may
+# cost, and whether real data is screened and synthesised at all.
+#
+# Owner-only path: any change here waits for the owner (ADR-006). It is part of the
+# security boundary (ADR-002).
+#
+# No credential belongs in this file, and no directory. The API key, the ProjectBudget
+# token and every path are read from the environment at run time. A field ending in
+# `_env` holds the NAME of an environment variable, never its value.
+
+schema: settings.v1
+
+# The time zone a run's local date is computed in (ADR-001, decision 5).
+timezone: America/New_York
+
+# Whether the daily run screens collected items and sends them to a model.
+# Off for the whole of M1: no real data reaches a model, and the run records the
+# screening and synthesis stages as skipped. Turning it on is an M2 decision, made only
+# after a screening arm has been selected (RFC section 7.4).
+real_data:
+  screen_and_synthesise: false
+
+# The only fields of each source that may enter a prompt (RFC section 5.2, ADR-002).
+# Every other field stays out. `item_id` is always present so that notes can cite items.
+# The loader refuses a field it does not know, so a field cannot be added here alone.
+prompt_fields:
+  # The six fields AI Briefing's ADR-016 permits. No evidence, links, watchlist or
+  # concept note.
+  ai_briefing:
+    - item_id
+    - headline
+    - summary
+    - why_it_matters
+    - class
+    - confidence
+  # Title and times only. Descriptions, attendees and locations are not collected.
+  calendar:
+    - item_id
+    - title
+    - start
+    - end
+    - all_day
+  # Item names, order, the amounts a recommendation needs (owner decision D9), and
+  # ProjectBudget's own results for each item. The model reasons from those results and
+  # does not compute affordability. No account identifiers and no transaction-level
+  # records.
+  purchases:
+    - item_id
+    - name
+    - priority
+    - quantity_to_buy
+    - line_total
+    - planned_month
+    - on_order
+    - unpriced
+    - blocked
+    - stale
+  # Figures for the purchases section as a whole, as ProjectBudget reports them.
+  purchases_summary:
+    - total_to_buy
+    - total_is_lower_bound
+    - committed
+    - available_budget
+
+provider:
+  name: anthropic
+  api_key_env: ANTHROPIC_API_KEY
+
+# One model, for synthesis (ADR-005, decision 3). Effort is always set explicitly and no
+# sampling parameter is used. Fable and Mythos models are refused by the loader
+# (ADR-005, decision 4).
+synthesis:
+  model: claude-sonnet-5-5
+  effort: medium
+  # The most the model may write in one call. The budget check assumes all of it is used.
+  max_output_tokens: 4000
+
+# US dollars per million tokens on the first-party API.
+#
+# NOT YET VERIFIED FOR THIS REPOSITORY. These figures and the date are copied from AI
+# Briefing's config/models.yaml, where they were checked on the date below. The owner
+# checks them against the pricing page before this file is first merged and before the
+# package first makes a call (ADR-005, decision 7), and updates `verified_on`.
+price_table:
+  verified_on: 2026-11-21
+  sources:
+    - https://platform.claude.com/docs/en/about-claude/models/overview
+    - https://platform.claude.com/docs/en/about-claude/pricing
+  models:
+    claude-sonnet-5-5:
+      input: 2.00
+      output: 10.00
+
+# Enforced in code before every call (ADR-005, decision 6). Separate from AI Briefing's.
+budget:
+  currency: USD
+  monthly_limit: 15.00
+
+# Placeholders until M2 selects a screening arm from the evaluation (RFC section 7).
+# `null` means nothing is selected, and the loader refuses to turn real data on while
+# either is null.
+screening:
+  classifier: null
+  threshold: null
