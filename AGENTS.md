@@ -8,7 +8,7 @@ These instructions apply to every coding agent and reviewer working in this repo
 
 ## Current state
 
-**There is no application yet.** The repository holds the RFC, the research behind it, the ADRs, the milestone plan, provider notes for the commercial comparison, and the development tooling: CI that lints, type-checks and tests the repository's own scripts, an offline guard for tests, a secret scan, and the `/round` workflow. M0 issue 0.1 adds the package. The ruleset on `main` is configured by the owner and may not be in place yet; see [repository safeguards](docs/operations/repository-safeguards.md).
+**The application is a skeleton.** `src/ultra_instinct` installs an `ultra-instinct` command whose `run` and `doctor` commands are not implemented yet; M1 builds the briefing behind them, issue by issue, as the [milestone plan](docs/planning/milestones.md) lists. The repository also holds the RFC, the research behind it, the ADRs, provider notes for the commercial comparison, and the development tooling: CI that lints, type-checks and tests the package and the repository's own scripts, an offline guard for tests, a secret scan, and the `/round` workflow. The ruleset on `main` is the owner's to configure; see [repository safeguards](docs/operations/repository-safeguards.md).
 
 Where this file describes tooling, it says whether the tooling exists. Do not report a command as run, or a check as passed, unless it exists and you ran it.
 

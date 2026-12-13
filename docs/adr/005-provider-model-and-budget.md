@@ -1,6 +1,6 @@
 # ADR 005 — Provider, model and budget
 
-- Status: Proposed (accepted when this pull request is merged by the owner)
+- Status: Accepted by the owner on 2026-12-11 (pull request #9, merged 2026-12-12 01:31 UTC)
 - Date: 2026-12-11
 - Implements: RFC v0.2 sections 5.6 and 6.5; owner decision D6
 - Evidence: [follow-up research](../research/2026-12-11-screening-calendar-data-handling.md), section 3

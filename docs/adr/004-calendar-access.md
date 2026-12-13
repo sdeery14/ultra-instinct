@@ -1,6 +1,6 @@
 # ADR 004 — Calendar access
 
-- Status: Proposed (accepted when this pull request is merged by the owner)
+- Status: Accepted by the owner on 2026-12-11 (pull request #9, merged 2026-12-12 01:31 UTC)
 - Date: 2026-12-11
 - Implements: RFC v0.2 sections 5.2 and 11 (U1, U5); owner decisions D4 and D11
 - Evidence: [follow-up research](../research/2026-12-11-screening-calendar-data-handling.md), section 2

@@ -1,6 +1,6 @@
 # ADR 006 — Development workflow and merge authority
 
-- Status: Proposed (accepted when this pull request is merged by the owner)
+- Status: Accepted by the owner on 2026-12-11 (pull request #2, merged 2026-12-12 01:31 UTC)
 - Date: 2026-12-11
 - Implements: RFC v0.2 section 12, owner decision D12
 
