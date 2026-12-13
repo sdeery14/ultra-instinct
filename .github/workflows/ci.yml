@@ -2,9 +2,9 @@ name: CI
 
 # Runs on every pull request with no secrets (ADR-006).
 #
-# Scope today: the repository's own development tooling (scripts/ and tests/tooling/).
-# There is no application package yet, so these jobs say nothing about application
-# behaviour. M0 issue 0.1 adds the package; the same jobs then cover it.
+# Scope: the application package (src/ultra_instinct) and the repository's own development
+# tooling (scripts/ and tests/). Dependencies are installed from the lock file as it is;
+# a lock file that does not match pyproject.toml fails the job.
 #
 # Safe for pull requests from forks: the `pull_request` event gives a fork a read-only
 # token and no secrets, and nothing here needs more.
@@ -47,7 +47,7 @@ jobs:
           mkdir -p "$HOME/.local/bin"
           tar -xzf /tmp/uv.tar.gz -C "$HOME/.local/bin" --strip-components=1
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - run: uv sync --group dev
+      - run: uv sync --locked --group dev
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync ruff format --check .
       - run: uv run --no-sync mypy
@@ -56,8 +56,7 @@ jobs:
         run: |
           {
             echo "### Lint and types"
-            echo "Covers development tooling only (\`scripts/\`, \`tests/\`)."
-            echo "No application package exists yet (M0 issue 0.1)."
+            echo "Covers the application package (\`src/\`) and the development tooling (\`scripts/\`, \`tests/\`)."
           } >> "$GITHUB_STEP_SUMMARY"
 
   tests:
@@ -79,7 +78,7 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       # Dependencies are installed before the tests start. The tests themselves run
       # with the offline guard forced on, whatever tests/conftest.py says.
-      - run: uv sync --group dev
+      - run: uv sync --locked --group dev
       - name: pytest with the offline guard forced on
         env:
           PYTHONPATH: scripts
@@ -89,8 +88,7 @@ jobs:
         run: |
           {
             echo "### Tests (offline)"
-            echo "Covers the offline guard and the merge-eligibility logic only."
-            echo "No application tests exist yet (M0 issue 0.1 onwards)."
+            echo "Covers the application's tests and the development tooling's tests, with the offline guard forced on."
           } >> "$GITHUB_STEP_SUMMARY"
 
   secrets:

@@ -1,0 +1,26 @@
+{
+  "_comment": "Where each copied file came from. tests/contracts/test_schemas.py fails if a copy differs from what is recorded here.",
+  "copies": [
+    {
+      "file": "schemas/daily_briefing.v1.schema.json",
+      "source_repository": "https://github.com/sdeery14/ai-briefing",
+      "source_commit": "addf1ad35e86210426fe076b7373a9dd40e7cb0e",
+      "source_path": "schemas/daily_briefing.v1.schema.json",
+      "git_blob": "80eaaaab62a7dfcea753a8a142f1718c47d73a8d",
+      "sha256": "52c48559af9a24768e2ae9774fd4e42f3f6743079361b653087e53882481c35d",
+      "licence": "Apache-2.0",
+      "copied_on": "2026-12-12"
+    }
+  ],
+  "fixtures": {
+    "directories": [
+      "tests/contracts/daily_briefing_v1",
+      "tests/contracts/daily_briefing_v1_consumer"
+    ],
+    "source_repository": "https://github.com/sdeery14/ai-briefing",
+    "source_commit": "addf1ad35e86210426fe076b7373a9dd40e7cb0e",
+    "source_path": "tests/contracts",
+    "licence": "Apache-2.0",
+    "note": "Synthetic example documents published by AI Briefing for consumers to test against. Reproduced unchanged."
+  }
+}

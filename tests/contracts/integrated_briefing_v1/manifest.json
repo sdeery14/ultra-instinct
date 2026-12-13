@@ -1,0 +1,252 @@
+{
+  "_comment": "Example documents for integrated_briefing.v1. All content is synthetic and written for this project. 'at' is the JSON pointer of the failing value and 'keyword' the schema rule it breaks.",
+  "schema": "schemas/integrated_briefing.v1.schema.json",
+  "valid": [
+    {
+      "file": "valid/ready_typical.json",
+      "shows": "A normal day: all three sources, two synthesis notes."
+    },
+    {
+      "file": "valid/ready_no_synthesis.json",
+      "shows": "Synthesis did not run, as in M1: the three sections and no notes."
+    },
+    {
+      "file": "valid/ready_at_limits.json",
+      "shows": "The largest lists allowed. An http link is allowed."
+    },
+    {
+      "file": "valid/degraded_source_unavailable.json",
+      "shows": "One source could not be read. Its section says so and the others are present."
+    },
+    {
+      "file": "valid/degraded_quarantine.json",
+      "shows": "Screening held back one story. A notice names the source; the story's text and links are nowhere in the file."
+    },
+    {
+      "file": "valid/empty.json",
+      "shows": "Nothing to report. A consumer omits the briefing."
+    },
+    {
+      "file": "valid/ready_text_with_markup.json",
+      "shows": "Markup and instructions inside text are valid data. The schema does not sanitise; the consumer must escape."
+    }
+  ],
+  "invalid": [
+    {
+      "file": "invalid/missing_schema_version.json",
+      "shows": "schema_version is required.",
+      "at": "",
+      "keyword": "required"
+    },
+    {
+      "file": "invalid/wrong_schema_version.json",
+      "shows": "Another version is a different contract.",
+      "at": "/schema_version",
+      "keyword": "const"
+    },
+    {
+      "file": "invalid/unknown_top_level_field.json",
+      "shows": "The contract is closed: no extra fields, and no recipient.",
+      "at": "",
+      "keyword": "additionalProperties"
+    },
+    {
+      "file": "invalid/unknown_cadence.json",
+      "shows": "Only the daily cadence exists in this version.",
+      "at": "/cadence",
+      "keyword": "enum"
+    },
+    {
+      "file": "invalid/local_date_impossible.json",
+      "shows": "31 April matches the pattern and is not a date.",
+      "at": "/local_date",
+      "keyword": "format"
+    },
+    {
+      "file": "invalid/generated_at_not_utc.json",
+      "shows": "generated_at is an instant in UTC, written with Z.",
+      "at": "/generated_at",
+      "keyword": "pattern"
+    },
+    {
+      "file": "invalid/unknown_status.json",
+      "shows": "status is ready, degraded or empty.",
+      "at": "/status",
+      "keyword": "enum"
+    },
+    {
+      "file": "invalid/ready_with_reasons.json",
+      "shows": "A ready briefing has no degraded reasons.",
+      "at": "/degraded_reasons",
+      "keyword": "maxItems"
+    },
+    {
+      "file": "invalid/degraded_without_reasons.json",
+      "shows": "A degraded briefing says why.",
+      "at": "/degraded_reasons",
+      "keyword": "minItems"
+    },
+    {
+      "file": "invalid/empty_with_events.json",
+      "shows": "An empty briefing has no items.",
+      "at": "/sections/calendar/events",
+      "keyword": "maxItems"
+    },
+    {
+      "file": "invalid/missing_section.json",
+      "shows": "All three sections are always present, available or not.",
+      "at": "/sections",
+      "keyword": "required"
+    },
+    {
+      "file": "invalid/unknown_section.json",
+      "shows": "No section beyond the three.",
+      "at": "/sections",
+      "keyword": "additionalProperties"
+    },
+    {
+      "file": "invalid/unavailable_without_reason.json",
+      "shows": "An unavailable source says why.",
+      "at": "/sections/purchases",
+      "keyword": "required"
+    },
+    {
+      "file": "invalid/unavailable_with_items.json",
+      "shows": "An unavailable source has no items.",
+      "at": "/sections/calendar/events",
+      "keyword": "maxItems"
+    },
+    {
+      "file": "invalid/available_with_reason.json",
+      "shows": "An available source has no unavailable_reason.",
+      "at": "/sections/calendar",
+      "keyword": "not"
+    },
+    {
+      "file": "invalid/ai_briefing_without_briefing_id.json",
+      "shows": "An available AI Briefing section names the briefing it came from.",
+      "at": "/sections/ai_briefing",
+      "keyword": "required"
+    },
+    {
+      "file": "invalid/event_with_description.json",
+      "shows": "Descriptions are not part of the contract.",
+      "at": "/sections/calendar/events/0",
+      "keyword": "additionalProperties"
+    },
+    {
+      "file": "invalid/concept_note_without_stories.json",
+      "shows": "A concept note is tied to a story, so it is not carried when no story is.",
+      "at": "/sections/ai_briefing/stories",
+      "keyword": "minItems"
+    },
+    {
+      "file": "invalid/unavailable_with_concept_note.json",
+      "shows": "An unavailable source carries no concept note.",
+      "at": "/sections/ai_briefing/stories",
+      "keyword": "minItems"
+    },
+    {
+      "file": "invalid/story_field_missing.json",
+      "shows": "A story is carried field for field; confidence is required.",
+      "at": "/sections/ai_briefing/stories/0",
+      "keyword": "required"
+    },
+    {
+      "file": "invalid/story_with_extra_field.json",
+      "shows": "A story has no field AI Briefing does not export.",
+      "at": "/sections/ai_briefing/stories/0",
+      "keyword": "additionalProperties"
+    },
+    {
+      "file": "invalid/too_many_stories.json",
+      "shows": "At most five stories, as AI Briefing exports.",
+      "at": "/sections/ai_briefing/stories",
+      "keyword": "maxItems"
+    },
+    {
+      "file": "invalid/evidence_link_javascript.json",
+      "shows": "Links are http or https only.",
+      "at": "/sections/ai_briefing/stories/0/evidence/0/url",
+      "keyword": "pattern"
+    },
+    {
+      "file": "invalid/evidence_link_data.json",
+      "shows": "Links are http or https only.",
+      "at": "/sections/ai_briefing/stories/0/evidence/0/url",
+      "keyword": "pattern"
+    },
+    {
+      "file": "invalid/watch_link_file.json",
+      "shows": "Links are http or https only.",
+      "at": "/sections/ai_briefing/watchlist/0/url",
+      "keyword": "pattern"
+    },
+    {
+      "file": "invalid/purchase_with_link.json",
+      "shows": "A purchase item carries no link.",
+      "at": "/sections/purchases/items/0",
+      "keyword": "additionalProperties"
+    },
+    {
+      "file": "invalid/purchase_amount_as_text.json",
+      "shows": "An amount is an integer in minor units.",
+      "at": "/sections/purchases/items/0/line_total/minor",
+      "keyword": "type"
+    },
+    {
+      "file": "invalid/purchase_bad_currency.json",
+      "shows": "A currency is three capital letters.",
+      "at": "/sections/purchases/items/0/line_total/currency",
+      "keyword": "pattern"
+    },
+    {
+      "file": "invalid/note_without_citation.json",
+      "shows": "Every note cites at least one item.",
+      "at": "/synthesis_notes/0/cites",
+      "keyword": "minItems"
+    },
+    {
+      "file": "invalid/note_unknown_kind.json",
+      "shows": "A note is an observation, an inference or a recommendation.",
+      "at": "/synthesis_notes/0/kind",
+      "keyword": "enum"
+    },
+    {
+      "file": "invalid/note_not_marked_as_model.json",
+      "shows": "Every note is marked as written by a model.",
+      "at": "/synthesis_notes/0/written_by",
+      "keyword": "const"
+    },
+    {
+      "file": "invalid/note_with_link_field.json",
+      "shows": "A note has no link field.",
+      "at": "/synthesis_notes/0",
+      "keyword": "additionalProperties"
+    },
+    {
+      "file": "invalid/note_too_long.json",
+      "shows": "A note has at most 600 characters.",
+      "at": "/synthesis_notes/0/text",
+      "keyword": "maxLength"
+    },
+    {
+      "file": "invalid/too_many_notes.json",
+      "shows": "At most ten notes.",
+      "at": "/synthesis_notes",
+      "keyword": "maxItems"
+    },
+    {
+      "file": "invalid/notice_with_text.json",
+      "shows": "A quarantine notice never carries the item's text.",
+      "at": "/quarantine_notices/0",
+      "keyword": "additionalProperties"
+    },
+    {
+      "file": "invalid/notice_unknown_source.json",
+      "shows": "A notice names one of the three sources.",
+      "at": "/quarantine_notices/0/source",
+      "keyword": "enum"
+    }
+  ]
+}

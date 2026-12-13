@@ -20,8 +20,8 @@ Nothing in this document is applied automatically. The settings in section 3 are
 
 | Job (exact check name) | Covers | Does not cover yet |
 |---|---|---|
-| `Lint and types` | Ruff lint, Ruff format, strict mypy over `scripts/` and `tests/` | Application code, until M0 issue 0.1 adds the package |
-| `Tests (offline)` | The offline guard's tests, the path policy tests and the round workflow tests, with the guard forced on | Application tests |
+| `Lint and types` | Ruff lint, Ruff format, strict mypy over `src/`, `scripts/` and `tests/` | Behaviour; that is the tests' job |
+| `Tests (offline)` | The application's tests, the offline guard's tests, the path policy tests and the round workflow tests, with the guard forced on | Anything that needs the network, a key or the host |
 | `Secret scan` | gitleaks over the full Git history | Secrets outside Git; push-time prevention (section 3.4) |
 
 ## 2. How the pieces are kept safe

@@ -1,6 +1,6 @@
 # ADR 001 — Runtime and storage
 
-- Status: Proposed (accepted when this pull request is merged by the owner)
+- Status: Accepted by the owner on 2026-12-11 (pull request #9, merged 2026-12-12 01:31 UTC)
 - Date: 2026-12-11
 - Implements: RFC v0.2 sections 5.1, 5.5 and 5.6; owner decision D2
 
