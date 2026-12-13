@@ -3,8 +3,9 @@
 This module describes the current schema. The database itself is built by the Alembic
 migrations in ``migrations/``; a test fails if the two disagree.
 
-Two tables so far: one row per run, and one row per stage of each attempt at a run. Later
-issues add model calls, screening decisions and delivered items.
+Three tables so far: one row per run, one row per stage of each attempt at a run, and one
+row per model call, whatever came of it. Later issues add screening decisions and
+delivered items.
 
 **Nothing here holds item text.** A run and a stage are described by names from fixed
 lists, times, counts, hashes and the class name of an error. The database refuses a stage
@@ -12,6 +13,7 @@ or status outside its list; the ledger refuses the rest before it reaches the da
 """
 
 from datetime import UTC, datetime
+from decimal import Decimal
 from enum import StrEnum
 from typing import Any
 
@@ -98,6 +100,32 @@ class UtcDateTime(TypeDecorator[datetime]):
         return None if value is None else datetime.fromisoformat(value)
 
 
+class DecimalText(TypeDecorator[Decimal]):
+    """An exact decimal stored as text. SQLite's own numbers are floating point."""
+
+    impl = String(40)
+    cache_ok = True
+
+    def process_bind_param(self, value: Decimal | None, dialect: Dialect) -> str | None:
+        return None if value is None else format(value, "f")
+
+    def process_result_value(self, value: Any, dialect: Dialect) -> Decimal | None:
+        return None if value is None else Decimal(value)
+
+
+class CallPurpose(StrEnum):
+    """What a model call is for. One purpose in V1 (ADR-005 decision 3)."""
+
+    SYNTHESIS = "synthesis"
+
+
+class CallStatus(StrEnum):
+    SUCCEEDED = "succeeded"
+    REFUSED = "refused"  # the model declined; a normal outcome, with what it cost
+    BUDGET_REFUSED = "budget_refused"  # stopped by the budget check; nothing was sent
+    FAILED = "failed"  # the provider failed, or the answer could not be used
+
+
 def _one_of(column: str, enum: type[StrEnum], name: str, *, optional: bool = False) -> Any:
     values = ", ".join(f"'{member.value}'" for member in enum)
     rule = f"{column} IN ({values})"
@@ -156,4 +184,39 @@ stage_results = Table(
     _one_of("stage", Stage, "stage"),
     _one_of("status", StageStatus, "status"),
     CheckConstraint("duration_ms >= 0", name="duration_not_negative"),
+)
+
+# Every model call, including one the budget check refused and one that failed (ADR-005
+# decision 6). The budget is worked out from this table alone. It holds no prompt and no
+# answer: a request is known by its hash.
+model_calls = Table(
+    "model_calls",
+    metadata,
+    _pk(),
+    Column("run_id", ForeignKey("runs.id"), nullable=False),
+    Column("attempt", Integer, nullable=False),
+    Column("purpose", String(30), nullable=False),
+    Column("prompt_version", String(50), nullable=False),
+    Column("provider", String(50), nullable=False),
+    Column("model", String(100), nullable=False),
+    Column("effort", String(10), nullable=False),
+    Column("max_output_tokens", Integer, nullable=False),
+    # SHA-256 of everything that determines the answer.
+    Column("request_hash", String(64), nullable=False),
+    Column("tokens_in", Integer, nullable=False),
+    Column("tokens_out", Integer, nullable=False),
+    # What the call cost as far as is known, and the most it could have cost, in US dollars.
+    Column("cost_usd", DecimalText, nullable=False),
+    Column("worst_case_usd", DecimalText, nullable=False),
+    # The date the prices used were checked (ADR-005 decision 7).
+    Column("prices_verified_on", Date, nullable=False),
+    Column("latency_ms", Integer),
+    Column("status", String(20), nullable=False),
+    Column("error_class", String(100)),
+    Column("created_at", UtcDateTime, nullable=False),
+    _one_of("purpose", CallPurpose, "purpose"),
+    _one_of("status", CallStatus, "status"),
+    CheckConstraint(
+        "tokens_in >= 0 AND tokens_out >= 0 AND max_output_tokens > 0", name="tokens_not_negative"
+    ),
 )
