@@ -160,47 +160,64 @@ def _collect(data: bytes | None, now: datetime) -> SourceResult:
     if next(contract_validator(load_schema(CONTRACT)).iter_errors(content), None) is not None:
         return no(INVALID)
     try:
-        zone = ZoneInfo(content["timezone"])
-    except (ZoneInfoNotFoundError, ValueError):
+        return _from_valid(content, now)
+    except _UnusableError as stopped:
+        return no(stopped.reason_code)
+    except (ValueError, OverflowError):
+        # Valid against the schema, yet not usable: an event that ends before it starts,
+        # two events with one identifier, or a time at the very edge of the calendar that
+        # has no local date in the snapshot's zone (its own `generated_at` included). The
+        # schema cannot express any of these.
         return no(INVALID)
+
+
+class _UnusableError(Exception):
+    """Carries a reason code out of `_from_valid`. Never leaves this module."""
+
+    def __init__(self, reason_code: str) -> None:
+        super().__init__(reason_code)
+        self.reason_code = reason_code
+
+
+def _from_valid(content: dict[str, Any], now: datetime) -> SourceResult:
+    """The result for a snapshot that is valid against the schema. Raises `_UnusableError`
+    with a reason, or `ValueError` or `OverflowError` for one that cannot be used."""
+    try:
+        zone = ZoneInfo(content["timezone"])
+    except ZoneInfoNotFoundError:
+        raise _UnusableError(INVALID) from None
     # "Today" is today where the snapshot says it was written for.
     today = now.astimezone(zone).date()
     generated = _instant(content["generated_at"]).astimezone(zone).date()
     if generated < today:
-        return no(STALE)
+        raise _UnusableError(STALE)
     if generated > today:
-        return no(FUTURE)
+        raise _UnusableError(FUTURE)
     first_covered = date.fromisoformat(content["window_start"])
     last_covered = date.fromisoformat(content["window_end"])
     if last_covered < first_covered:
-        return no(INVALID)
+        raise _UnusableError(INVALID)
     if not first_covered <= today <= last_covered:
-        return no(WRONG_WINDOW)
+        raise _UnusableError(WRONG_WINDOW)
     last_wanted = today + timedelta(days=DAYS - 1)
 
     def wanted(event: dict[str, Any]) -> bool:
         first, last = local_span(event, zone)
         return first <= last_wanted and last >= today
 
-    try:
-        events = [event for event in content["events"] if wanted(event)]
-        events.sort(key=lambda e: _starts_at(e, zone))  # stable: ties keep the file's order
-        return SourceResult(
-            Source.CALENDAR,
-            available=True,
-            items=tuple(_item(event) for event in events),
-            details={
-                "timezone": content["timezone"],
-                "generated_at": content["generated_at"],
-                "first_date": today.isoformat(),
-                "last_date": min(last_wanted, last_covered).isoformat(),
-            },
-        )
-    except (ValueError, OverflowError):
-        # Valid against the schema, yet not usable: an event that ends before it starts,
-        # two events with one identifier, or a time at the very edge of the calendar that
-        # has no local date. The schema cannot express any of these.
-        return no(INVALID)
+    events = [event for event in content["events"] if wanted(event)]
+    events.sort(key=lambda e: _starts_at(e, zone))  # stable: ties keep the file's order
+    return SourceResult(
+        Source.CALENDAR,
+        available=True,
+        items=tuple(_item(event) for event in events),
+        details={
+            "timezone": content["timezone"],
+            "generated_at": content["generated_at"],
+            "first_date": today.isoformat(),
+            "last_date": min(last_wanted, last_covered).isoformat(),
+        },
+    )
 
 
 def collect(directory: Path | None, now: datetime) -> SourceResult:

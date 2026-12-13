@@ -476,6 +476,53 @@ def test_a_time_with_no_local_date_makes_the_snapshot_unusable(
     assert (result.available, result.reason_code) == (False, "invalid")
 
 
+@pytest.mark.parametrize(
+    ("zone", "generated_at", "now"),
+    [
+        # Midnight UTC on the first day of year 1 is the evening before in New York.
+        ("America/New_York", "0001-01-01T00:00:00Z", "2026-12-14T11:30:00Z"),
+        # Before 1883 New York kept local mean time, a little under five hours behind.
+        ("America/New_York", "0001-01-01T04:00:00Z", "0001-01-01T12:00:00Z"),
+        # The last evening of year 9999 UTC is the next morning in Tokyo.
+        ("Asia/Tokyo", "9999-12-31T23:00:00Z", "2026-12-14T11:30:00Z"),
+        ("Asia/Tokyo", "9999-12-31T15:00:00Z", "9999-12-31T14:00:00Z"),
+    ],
+)
+def test_a_generation_time_with_no_local_date_is_unavailable_not_an_error(
+    tmp_path: Path, zone: str, generated_at: str, now: str
+) -> None:
+    document = example() | {"timezone": zone, "generated_at": generated_at}
+    result = collected(tmp_path, document, moment(now))
+    assert (result.available, result.reason_code) == (False, "invalid")
+
+
+@pytest.mark.parametrize(
+    ("generated_at", "now", "reason"),
+    [
+        # The earliest and latest times that do have a local date are judged as any other.
+        ("0001-01-01T05:00:00Z", "2026-12-14T11:30:00Z", "stale"),
+        ("9999-12-31T23:59:59Z", "2026-12-14T11:30:00Z", "future"),
+    ],
+)
+def test_a_generation_time_at_the_edge_that_has_a_local_date_is_judged_normally(
+    tmp_path: Path, generated_at: str, now: str, reason: str
+) -> None:
+    result = collected(tmp_path, example() | {"generated_at": generated_at}, moment(now))
+    assert (result.available, result.reason_code) == (False, reason)
+
+
+def test_a_snapshot_dated_the_last_day_there_is_does_not_raise(tmp_path: Path) -> None:
+    # Today plus two days would be past the last date there is.
+    document = example() | {
+        "generated_at": "9999-12-31T12:00:00Z",
+        "window_start": "9999-12-31",
+        "window_end": "9999-12-31",
+        "events": [],
+    }
+    result = collected(tmp_path, document, moment("9999-12-31T13:00:00Z"))
+    assert (result.available, result.reason_code) == (False, "invalid")
+
+
 # --- one file, read-only, and no network ------------------------------------------------------
 
 
