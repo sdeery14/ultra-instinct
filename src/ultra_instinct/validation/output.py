@@ -77,11 +77,6 @@ _LINK_SHAPES = (
     re.compile(r"\b(?:https?|ftp|file|mailto|javascript|vbscript|data|tel|sms)\s*:"),
     re.compile(r"\bhxxps?\b"),
     re.compile(r"\bwww\d*\."),
-    # An email address.
-    re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"),
-    # A bare domain: labels joined by dots, ending in two or more letters. It also
-    # catches a file name, and a sentence that runs into the next one without a space.
-    re.compile(r"(?<![\w.])(?:[^\W_](?:[\w-]*[^\W_])?\.)+[^\W\d_]{2,}"),
     # An IPv4 address.
     re.compile(r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])"),
     # An IPv6 address in brackets, as it appears in a web address.
@@ -92,15 +87,46 @@ _LINK_SHAPES = (
     re.compile(r"\]\s*\("),
 )
 
+# These two are matched against the text's outline (see `_outline`), in which every
+# letter and combining mark is an "a" and every digit a "0", whatever the script.
+_OUTLINE_SHAPES = (
+    # An email address.
+    re.compile(r"[a0_.+-]+@[a0_-]+(?:\.[a0_-]+)+"),
+    # A bare domain: labels joined by dots, ending in two or more letters. It also
+    # catches a file name, and a sentence that runs into the next one without a space.
+    re.compile(r"(?<![a0_.])(?:[a0](?:[a0_-]*[a0])?\.)+a{2,}"),
+)
+
+
+def _outline(plain: str) -> str:
+    """The text with each letter or combining mark as ``a`` and each digit as ``0``.
+
+    A domain name can be written in any script, and in many scripts a word is letters
+    with combining marks, which a regular expression's word class leaves out. In the
+    outline a label looks the same whatever it is written in.
+    """
+    return "".join(
+        "a"
+        if (category := unicodedata.category(character))[0] in "LM"
+        else "0"
+        if category[0] == "N"
+        else character
+        for character in plain
+    )
+
 
 def resembles_a_link(text: str) -> bool:
     """True when the text contains anything shaped like an address.
 
     The text is first put into its compatibility form, so full-width letters and
-    punctuation are judged as the plain ones they stand for.
+    punctuation are judged as the plain ones they stand for. Addresses that can be
+    written in any script are then looked for in the text's outline.
     """
     plain = unicodedata.normalize("NFKC", text).translate(_DOTS).casefold()
-    return any(shape.search(plain) for shape in _LINK_SHAPES)
+    if any(shape.search(plain) for shape in _LINK_SHAPES):
+        return True
+    outline = _outline(plain)
+    return any(shape.search(outline) for shape in _OUTLINE_SHAPES)
 
 
 def has_control_characters(text: str) -> bool:

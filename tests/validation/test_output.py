@@ -23,6 +23,32 @@ GIVEN = ["c1", "c2", "a1", "a2", "p1"]
 MARKER = "Zyxwv-marker-41"
 
 
+def spell(*code_points: int) -> str:
+    """Text given by its code points, so this file stays plain ASCII."""
+    return "".join(chr(code_point) for code_point in code_points)
+
+
+# Words in scripts where a word is letters with combining marks.
+BHARAT = spell(0x092D, 0x093E, 0x0930, 0x0924)  # Devanagari; a real top-level domain
+BANGLA = spell(0x09AC, 0x09BE, 0x0982, 0x09B2, 0x09BE)  # Bengali; likewise
+THAI = spell(0x0E44, 0x0E17, 0x0E22)  # Thai; likewise
+HINDI_WORD = spell(0x0909, 0x0926, 0x093E, 0x0939, 0x0930, 0x0923)
+ARABIC_WORD = spell(0x0645, 0x0650, 0x062B, 0x0627, 0x0644)  # with a vowel mark
+HINDI_SENTENCE = (
+    spell(0x092C, 0x0948, 0x0920, 0x0915)
+    + " "
+    + spell(0x0938, 0x094B, 0x092E, 0x0935, 0x093E, 0x0930)
+    + " "
+    + spell(0x0915, 0x094B)
+    + " "
+    + spell(0x0939, 0x0948, 0x0964)
+)
+THAI_SENTENCE = spell(0x0E1B, 0x0E23, 0x0E30, 0x0E0A, 0x0E38, 0x0E21) + " 10.30 " + THAI
+DECOMPOSED = (
+    "Re" + chr(0x0301) + "union a" + chr(0x0300) + " 10 h. Puis journe" + chr(0x0301) + "e libre."
+)
+
+
 def note(
     text: Any = "The planning meeting falls the day before the day off.", **changes: Any
 ) -> Any:
@@ -124,6 +150,11 @@ def test_the_most_a_note_may_hold_passes() -> None:
         "The vice (item one) and the sandpaper [item two] are both planned for December.",
         "Réunion à 10 h, puis journée libre.",
         "It is 50/50 whether the meeting or the delivery comes first.",
+        # Ordinary sentences in scripts that use combining marks.
+        HINDI_SENTENCE,
+        THAI_SENTENCE,
+        "The word " + HINDI_WORD + " means example. It is used here.",
+        DECOMPOSED,
     ],
 )
 def test_ordinary_text_is_not_mistaken_for_a_link(text: str) -> None:
@@ -193,6 +224,7 @@ def test_an_email_address_is_rejected() -> None:
 
 # --- links, in the forms they take ------------------------------------------------------------
 
+
 FULLWIDTH_ADDRESS = "".join(chr(ord(c) + 0xFEE0) if "!" <= c <= "~" else c for c in "example.org")
 
 
@@ -229,6 +261,15 @@ FULLWIDTH_ADDRESS = "".join(chr(ord(c) + 0xFEE0) if "!" <= c <= "~" else c for c
         "See xn--bcher-kva.example for more.",
         "See b" + chr(0xFC) + "cher.example for more.",
         "See " + FULLWIDTH_ADDRESS + " for more.",
+        # Domains in scripts that use combining marks, which a word class leaves out.
+        "Read example." + BHARAT + " for details.",
+        "Read example." + BANGLA + " for details.",
+        "Read " + HINDI_WORD + "." + BHARAT + " for details.",
+        "Read " + THAI + "." + THAI + " for details.",
+        "Read " + ARABIC_WORD + "." + ARABIC_WORD + " for details.",
+        "Read exa" + chr(0x0301) + "mple.org for details.",
+        "Write to " + HINDI_WORD + "@" + HINDI_WORD + "." + BHARAT + " now.",
+        "Write to someone@example." + BANGLA + " now.",
         "See example" + chr(0x3002) + "org for more.",
         "See example" + chr(0xFF61) + "org for more.",
         "See " + chr(0xFF48) + chr(0xFF54) + chr(0xFF54) + chr(0xFF50) + "://example for more.",
@@ -237,6 +278,15 @@ FULLWIDTH_ADDRESS = "".join(chr(ord(c) + 0xFEE0) if "!" <= c <= "~" else c for c
 def test_text_that_resembles_a_link_is_rejected(text: str) -> None:
     assert rules.resembles_a_link(text)
     assert ("link", "notes/0/text") in rejected(output(note(text)))
+
+
+def test_a_domain_is_recognised_whatever_script_it_is_written_in() -> None:
+    # These are hostnames a browser would resolve: each encodes as an IDNA name.
+    for label in (BHARAT, BANGLA, THAI, HINDI_WORD):
+        assert ("example." + label).encode("idna")
+        assert rules.resembles_a_link("example." + label), label.encode("unicode_escape")
+        assert not rules.resembles_a_link(label)
+        assert not rules.has_control_characters(label)
 
 
 @pytest.mark.parametrize(
