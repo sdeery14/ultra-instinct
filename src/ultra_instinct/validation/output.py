@@ -88,7 +88,7 @@ _LINK_SHAPES = (
 )
 
 # These two are matched against the text's outline (see `_outline`), in which every
-# letter and combining mark is an "a" and every digit a "0", whatever the script.
+# character a domain label could hold is an "a" or, for a digit, a "0".
 _OUTLINE_SHAPES = (
     # An email address.
     re.compile(r"[a0_.+-]+@[a0_-]+(?:\.[a0_-]+)+"),
@@ -99,20 +99,28 @@ _OUTLINE_SHAPES = (
 
 
 def _outline(plain: str) -> str:
-    """The text with each letter or combining mark as ``a`` and each digit as ``0``.
+    """The text with each character a domain label could hold as ``a``, or ``0`` for a
+    digit.
 
-    A domain name can be written in any script, and in many scripts a word is letters
-    with combining marks, which a regular expression's word class leaves out. In the
-    outline a label looks the same whatever it is written in.
+    A domain name can be written in any script, and a label can hold combining marks,
+    symbols and pictographs as well as letters. So the outline does not list what a label
+    may hold. It takes every character outside ASCII to be part of one, unless it is a
+    space. ASCII letters and digits are treated the same way; ASCII punctuation is left as
+    it is.
+
+    The cost is that punctuation outside ASCII counts as a letter: a dash or a quotation
+    mark written straight after a full stop, with letters after it, reads as a domain.
     """
-    return "".join(
-        "a"
-        if (category := unicodedata.category(character))[0] in "LM"
-        else "0"
-        if category[0] == "N"
-        else character
-        for character in plain
-    )
+    outline = []
+    for character in plain:
+        category = unicodedata.category(character)
+        if category[0] == "N":
+            outline.append("0")
+        elif category[0] == "L" or (not character.isascii() and category[0] != "Z"):
+            outline.append("a")
+        else:
+            outline.append(character)
+    return "".join(outline)
 
 
 def resembles_a_link(text: str) -> bool:

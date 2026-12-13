@@ -155,6 +155,17 @@ def test_the_most_a_note_may_hold_passes() -> None:
         THAI_SENTENCE,
         "The word " + HINDI_WORD + " means example. It is used here.",
         DECOMPOSED,
+        # Symbols and punctuation from outside ASCII, as ordinary prose uses them.
+        "Two items " + chr(0x2014) + " the vice and the clamps " + chr(0x2014) + " are planned.",
+        "It is planned" + chr(0x2014) + "see the first story.",
+        "The " + chr(0x201C) + "U.S." + chr(0x201D) + " release is the one that matters.",
+        "The vice" + chr(0x2019) + "s price is " + chr(0x20AC) + "45.00. It is planned.",
+        "It costs 45.00" + chr(0x20AC) + ". That is 12.5" + chr(0x2030) + " of the total.",
+        "It is 20" + chr(0x00B0) + "C outside. Dress for 3.5" + chr(0x00B0) + " less.",
+        "Read the story first" + chr(0x2026) + " then decide.",
+        "A 5 " + chr(0x00D7) + " 3.5 cm bracket " + chr(0x2192) + " see the purchases.",
+        "Done " + chr(0x2713) + ". Next: the meeting.",
+        chr(0x00BF) + "Reuni" + chr(0x00F3) + "n a las 10.30? S" + chr(0x00ED) + ".",
     ],
 )
 def test_ordinary_text_is_not_mistaken_for_a_link(text: str) -> None:
@@ -270,6 +281,19 @@ FULLWIDTH_ADDRESS = "".join(chr(ord(c) + 0xFEE0) if "!" <= c <= "~" else c for c
         "Read exa" + chr(0x0301) + "mple.org for details.",
         "Write to " + HINDI_WORD + "@" + HINDI_WORD + "." + BHARAT + " now.",
         "Write to someone@example." + BANGLA + " now.",
+        # Labels that hold symbols, pictographs or punctuation from outside ASCII.
+        "Read " + chr(0x2603) + ".net for details.",
+        "Read " + chr(0x1F600) + ".example for details.",
+        "Read i" + chr(0x2665) + "example.org for details.",
+        "Read " + chr(0x00A7) + chr(0x00B6) + ".example for details.",
+        "Read l" + chr(0x00B7) + "l.example for details.",
+        "Read " + chr(0x203B) + ".net for details.",
+        "Read x" + chr(0x2014) + "y.example for details.",
+        "Read example." + chr(0x2603) + chr(0x2603) + " for details.",
+        "Write to " + chr(0x2603) + "@" + chr(0x2603) + ".net now.",
+        # The cost of the above: a dash or quotation mark from outside ASCII, straight
+        # after a full stop and followed by letters, reads as a domain.
+        "The U.S." + chr(0x2014) + "based team is in the first story.",
         "See example" + chr(0x3002) + "org for more.",
         "See example" + chr(0xFF61) + "org for more.",
         "See " + chr(0xFF48) + chr(0xFF54) + chr(0xFF54) + chr(0xFF50) + "://example for more.",
@@ -278,6 +302,15 @@ FULLWIDTH_ADDRESS = "".join(chr(ord(c) + 0xFEE0) if "!" <= c <= "~" else c for c
 def test_text_that_resembles_a_link_is_rejected(text: str) -> None:
     assert rules.resembles_a_link(text)
     assert ("link", "notes/0/text") in rejected(output(note(text)))
+
+
+def test_a_label_of_symbols_is_recognised_as_a_domain() -> None:
+    # Each of these encodes as an IDNA hostname, as a label of letters does.
+    for label in (chr(0x2603), chr(0x2665) + "x", chr(0x203B), chr(0x00A7)):
+        assert (label + ".net").encode("idna").startswith(b"xn--")
+        assert rules.resembles_a_link("Read " + label + ".net for details.")
+        # The symbol alone, in a sentence, is not a link.
+        assert not rules.resembles_a_link("Read " + label + " for details.")
 
 
 def test_a_domain_is_recognised_whatever_script_it_is_written_in() -> None:
@@ -313,11 +346,15 @@ def test_a_control_or_invisible_character_is_rejected(character: int) -> None:
     assert ("control_character", "notes/0/text") in rejected(output(note(text)))
 
 
-def test_an_address_split_by_an_invisible_character_is_rejected_either_way() -> None:
-    # The invisible character keeps the text from matching a link shape, and is itself
-    # the reason the note is refused.
+def test_an_address_split_by_an_invisible_character_is_rejected_on_both_counts() -> None:
+    # The invisible character is itself a reason, and it does not hide the address: a
+    # character outside ASCII counts as part of a label.
     text = "See example" + chr(0x200B) + ".org for more."
-    assert rejected(output(note(text))) == [("control_character", "notes/0/text")]
+    assert rejected(output(note(text))) == [
+        ("control_character", "notes/0/text"),
+        ("link", "notes/0/text"),
+    ]
+    assert rules.resembles_a_link("See exam" + chr(0x200B) + "ple.org for more.")
 
 
 # --- the schema's other refusals --------------------------------------------------------------
