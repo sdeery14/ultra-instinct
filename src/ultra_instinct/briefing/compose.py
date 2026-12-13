@@ -14,8 +14,11 @@ nowhere in the document, and a note may not cite it. The contract has room for f
 notices. When more items than that are held back, every one of them is still left out,
 the first fifty are listed, and the reason given to the reader states the full number.
 
-**Every link is a field of a collected item.** This module writes no address of its own,
-and checks before returning that each one in the document was collected.
+**Every link is a field of a collected item.** This module writes no address of its own.
+
+**The rules are not here.** Which citations a note may make, and which links a briefing
+may hold, are rules in ``ultra_instinct.validation.briefing``, inside the security
+boundary. This module calls them and refuses to build a briefing that breaks one.
 
 Status:
 
@@ -32,6 +35,7 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 from ultra_instinct.sources.records import Item, ItemKind, Source, SourceResult
+from ultra_instinct.validation import briefing as rules
 
 SCHEMA_VERSION = "integrated_briefing.v1"
 CADENCE = "daily"
@@ -149,20 +153,18 @@ def _section(result: SourceResult, shown: Sequence[Item]) -> dict[str, Any]:
 def _placed_notes(
     notes: Sequence[Mapping[str, Any]], shown: Sequence[Item]
 ) -> list[dict[str, Any]]:
-    """The notes as the contract has them, each citing only items that are shown."""
-    count: dict[str, int] = {}
-    for item in shown:
-        count[item.item_id] = count.get(item.item_id, 0) + 1
+    """The notes as the contract has them. Whether a note's citations are acceptable is
+    the rule in ``ultra_instinct.validation.briefing``; a note that breaks it is refused."""
+    shown_ids = [item.item_id for item in shown]
     placed = []
     for note in notes:
         missing = [name for name in _NOTE_FIELDS if name not in note]
         if missing:
             raise ComposeError(f"a synthesis note lacks {', '.join(missing)}")
         cites = list(note["cites"])
-        if any(not isinstance(cite, str) or count.get(cite, 0) == 0 for cite in cites):
-            raise ComposeError("a synthesis note cites an item that is not shown in the briefing")
-        if any(count[cite] > 1 for cite in cites):
-            raise ComposeError("a synthesis note cites an identifier that two shown items share")
+        broken = rules.citation_problem(cites, shown_ids)
+        if broken is not None:
+            raise ComposeError(rules.REASONS[broken])
         placed.append(
             {
                 "note_id": note["note_id"],
@@ -173,16 +175,6 @@ def _placed_notes(
             }
         )
     return placed
-
-
-def _addresses(value: Any) -> list[str]:
-    """Every value held under a ``url`` key, at any depth."""
-    if isinstance(value, Mapping):
-        found = [inner for key, inner in value.items() if key == "url" and isinstance(inner, str)]
-        return found + [address for inner in value.values() for address in _addresses(inner)]
-    if isinstance(value, list):
-        return [address for inner in value for address in _addresses(inner)]
-    return []
 
 
 def compose(
@@ -261,6 +253,6 @@ def compose(
         for item in result.items
         for reference in item.references
     }
-    if any(address not in collected for address in _addresses(document)):
+    if rules.uncollected_links(document, collected):
         raise ComposeError("the briefing holds a link that no collected item has")
     return document
