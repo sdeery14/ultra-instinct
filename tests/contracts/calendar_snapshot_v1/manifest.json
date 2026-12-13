@@ -1,0 +1,144 @@
+{
+  "_comment": "Example documents for calendar_snapshot.v1. All content is synthetic and written for this project. 'at' is the JSON pointer of the failing value and 'keyword' the schema rule it breaks.",
+  "schema": "schemas/calendar_snapshot.v1.schema.json",
+  "valid": [
+    {
+      "file": "valid/typical.json",
+      "shows": "A timed event and an all-day event in a three-day window."
+    },
+    {
+      "file": "valid/no_events.json",
+      "shows": "A window with nothing in it is a valid snapshot."
+    },
+    {
+      "file": "valid/at_limits.json",
+      "shows": "The largest snapshot allowed: two hundred events."
+    },
+    {
+      "file": "valid/text_with_markup.json",
+      "shows": "Markup and instructions inside a title are valid data. The schema does not sanitise; a reader treats the title as untrusted text."
+    }
+  ],
+  "invalid": [
+    {
+      "file": "invalid/missing_schema_version.json",
+      "shows": "schema_version is required.",
+      "at": "",
+      "keyword": "required"
+    },
+    {
+      "file": "invalid/wrong_schema_version.json",
+      "shows": "Another version is a different contract.",
+      "at": "/schema_version",
+      "keyword": "const"
+    },
+    {
+      "file": "invalid/unknown_top_level_field.json",
+      "shows": "The contract is closed: no extra fields.",
+      "at": "",
+      "keyword": "additionalProperties"
+    },
+    {
+      "file": "invalid/event_with_description.json",
+      "shows": "Descriptions are not part of the contract.",
+      "at": "/events/0",
+      "keyword": "additionalProperties"
+    },
+    {
+      "file": "invalid/event_with_attendees.json",
+      "shows": "Attendees are not part of the contract.",
+      "at": "/events/0",
+      "keyword": "additionalProperties"
+    },
+    {
+      "file": "invalid/event_with_location.json",
+      "shows": "Locations are not part of the contract.",
+      "at": "/events/0",
+      "keyword": "additionalProperties"
+    },
+    {
+      "file": "invalid/missing_events.json",
+      "shows": "events is required, even when empty.",
+      "at": "",
+      "keyword": "required"
+    },
+    {
+      "file": "invalid/missing_generated_at.json",
+      "shows": "Without generated_at a reader cannot tell whether the snapshot is fresh.",
+      "at": "",
+      "keyword": "required"
+    },
+    {
+      "file": "invalid/generated_at_not_utc.json",
+      "shows": "generated_at is an instant in UTC, written with Z.",
+      "at": "/generated_at",
+      "keyword": "pattern"
+    },
+    {
+      "file": "invalid/generated_at_impossible.json",
+      "shows": "30 February matches the pattern and is not a date.",
+      "at": "/generated_at",
+      "keyword": "format"
+    },
+    {
+      "file": "invalid/window_start_impossible.json",
+      "shows": "31 April matches the pattern and is not a date.",
+      "at": "/window_start",
+      "keyword": "format"
+    },
+    {
+      "file": "invalid/bad_timezone.json",
+      "shows": "timezone is an IANA name.",
+      "at": "/timezone",
+      "keyword": "pattern"
+    },
+    {
+      "file": "invalid/title_empty.json",
+      "shows": "A title has at least one character.",
+      "at": "/events/0/title",
+      "keyword": "minLength"
+    },
+    {
+      "file": "invalid/title_too_long.json",
+      "shows": "A title has at most 300 characters.",
+      "at": "/events/0/title",
+      "keyword": "maxLength"
+    },
+    {
+      "file": "invalid/bad_event_id.json",
+      "shows": "An identifier has no spaces.",
+      "at": "/events/0/event_id",
+      "keyword": "pattern"
+    },
+    {
+      "file": "invalid/all_day_not_boolean.json",
+      "shows": "all_day is true or false.",
+      "at": "/events/0/all_day",
+      "keyword": "type"
+    },
+    {
+      "file": "invalid/timed_event_with_a_date.json",
+      "shows": "An event that is not all-day starts at an instant, not on a date.",
+      "at": "/events/0/start",
+      "keyword": "pattern"
+    },
+    {
+      "file": "invalid/all_day_event_with_an_instant.json",
+      "shows": "An all-day event ends on a date, not at an instant.",
+      "at": "/events/1/end",
+      "keyword": "pattern"
+    },
+    {
+      "file": "invalid/missing_calendar_label.json",
+      "shows": "calendar_label is required.",
+      "at": "/events/0",
+      "keyword": "required"
+    },
+    {
+      "file": "invalid/too_many_events.json",
+      "shows": "At most two hundred events.",
+      "at": "/events",
+      "keyword": "maxItems"
+    }
+  ]
+}

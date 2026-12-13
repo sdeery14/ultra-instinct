@@ -9,7 +9,9 @@ description = "An open-source, always-on AI agent. First release: an integrated 
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+  "jsonschema>=4.23", # validates documents against the contract schemas in schemas/
+]
 
 [project.scripts]
 ultra-instinct = "ultra_instinct.cli:main"
@@ -23,6 +25,7 @@ dev = [
   "ruff>=0.8",
   "mypy>=1.13",
   "pytest>=8.3",
+  "types-jsonschema>=4.23",
 ]
 
 [tool.uv]

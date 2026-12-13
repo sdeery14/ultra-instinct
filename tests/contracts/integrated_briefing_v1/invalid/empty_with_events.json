@@ -1,0 +1,38 @@
+{
+  "schema_version": "integrated_briefing.v1",
+  "briefing_id": "ui-2026-12-14-daily-1",
+  "cadence": "daily",
+  "local_date": "2026-12-14",
+  "timezone": "America/New_York",
+  "generated_at": "2026-12-14T11:40:00Z",
+  "status": "empty",
+  "degraded_reasons": [],
+  "sections": {
+    "calendar": {
+      "source_status": "available",
+      "events": [
+        {
+          "item_id": "c1",
+          "title": "Example planning meeting",
+          "start": "2026-12-14T15:00:00Z",
+          "end": "2026-12-14T16:00:00Z",
+          "all_day": false,
+          "calendar_label": "Personal"
+        }
+      ]
+    },
+    "ai_briefing": {
+      "source_status": "unavailable",
+      "unavailable_reason": "AI Briefing has no briefing for today.",
+      "stories": [],
+      "watchlist": []
+    },
+    "purchases": {
+      "source_status": "unavailable",
+      "unavailable_reason": "ProjectBudget could not be reached.",
+      "items": []
+    }
+  },
+  "synthesis_notes": [],
+  "quarantine_notices": []
+}
