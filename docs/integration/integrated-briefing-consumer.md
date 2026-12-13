@@ -82,6 +82,7 @@ Render from the structured fields, with the integration's own HTML escaping. The
 5. **Calendar** (`sections.calendar`): each of `events` with its time, `title` and `calendar_label`.
    - A timed event's `start` and `end` are UTC instants. Show them in the file's `timezone`.
    - An all-day event's `start` and `end` are dates, and `end` is the day after its last day.
+   - An event can last more than a day. Show the day it ends whenever that differs from the day it starts: the last day of an all-day event, and the end date of a timed event that crosses local midnight.
 6. **AI Briefing** (`sections.ai_briefing`), rendered as AI Briefing's own guide says:
    - each of the section's own `degraded_reasons`, as a short note;
    - each of `stories`, in the order given: `headline`; `class`, `confidence` and `independent_source_count`; `summary`; `why_it_matters`; each of `evidence` as a link, `title` linking to `url`, followed by `source_name` and `source_role`;

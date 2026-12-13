@@ -277,6 +277,57 @@ def test_times_are_shown_in_the_briefings_own_time_zone() -> None:
     assert "2026-12-15, all day: Example day off" in text
 
 
+@pytest.mark.parametrize(
+    ("all_day", "start", "end", "expected"),
+    [
+        # All-day: `end` is the day after the last day.
+        (True, "2026-12-14", "2026-12-15", "2026-12-14, all day"),
+        (True, "2026-12-14", "2026-12-17", "2026-12-14 to 2026-12-16, all day"),
+        (True, "2026-12-31", "2027-01-02", "2026-12-31 to 2027-01-01, all day"),
+        # Timed: instants in UTC, shown in the briefing's time zone (New York, UTC-5).
+        (False, "2026-12-14T15:00:00Z", "2026-12-14T16:00:00Z", "2026-12-14 10:00 to 11:00"),
+        # Exactly 24 hours: the same clock time on the next day.
+        (
+            False,
+            "2026-12-15T03:00:00Z",
+            "2026-12-16T03:00:00Z",
+            "2026-12-14 22:00 to 2026-12-15 22:00",
+        ),
+        # Across local midnight.
+        (
+            False,
+            "2026-12-15T04:00:00Z",
+            "2026-12-15T06:30:00Z",
+            "2026-12-14 23:00 to 2026-12-15 01:30",
+        ),
+        # Several days.
+        (
+            False,
+            "2026-12-14T14:00:00Z",
+            "2026-12-17T22:00:00Z",
+            "2026-12-14 09:00 to 2026-12-17 17:00",
+        ),
+        # Two UTC dates, one local date: no end date is needed.
+        (False, "2026-12-14T23:00:00Z", "2026-12-15T01:00:00Z", "2026-12-14 18:00 to 20:00"),
+        # An event that ends at local midnight ends on the next date, and says so.
+        (
+            False,
+            "2026-12-15T03:00:00Z",
+            "2026-12-15T05:00:00Z",
+            "2026-12-14 22:00 to 2026-12-15 00:00",
+        ),
+    ],
+)
+def test_an_events_time_shows_when_it_ends_on_another_day(
+    all_day: bool, start: str, end: str, expected: str
+) -> None:
+    content = example("valid/ready_typical.json")
+    event = content["sections"]["calendar"]["events"][0]
+    event.update(all_day=all_day, start=start, end=end)
+    assert list(contract_validator(SCHEMA).iter_errors(content)) == []
+    assert f"{expected}: {event['title']}" in shown(parse(content))
+
+
 def test_amounts_and_a_lower_bound_are_shown_as_given() -> None:
     parsed, _content = page("valid/ready_typical.json")
     text = shown(parsed)

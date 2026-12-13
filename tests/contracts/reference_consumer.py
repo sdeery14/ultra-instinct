@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from html import escape
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -100,12 +100,22 @@ def _link(label: str, url: str) -> str:
 
 
 def _when(event: dict[str, Any], zone: ZoneInfo) -> str:
-    """An event's time for the reader, in the briefing's own time zone."""
+    """An event's time for the reader, in the briefing's own time zone.
+
+    An event can last more than a day, so the end's date is shown whenever it differs
+    from the start's. An all-day event's ``end`` is the day after its last day.
+    """
     if event["all_day"]:
-        return f"{event['start']}, all day"
+        first = date.fromisoformat(event["start"])
+        last = date.fromisoformat(event["end"]) - timedelta(days=1)
+        if last <= first:
+            return f"{first}, all day"
+        return f"{first} to {last}, all day"
     start = datetime.fromisoformat(event["start"].replace("Z", "+00:00")).astimezone(zone)
     end = datetime.fromisoformat(event["end"].replace("Z", "+00:00")).astimezone(zone)
-    return f"{start:%Y-%m-%d %H:%M} to {end:%H:%M}"
+    if end.date() == start.date():
+        return f"{start:%Y-%m-%d %H:%M} to {end:%H:%M}"
+    return f"{start:%Y-%m-%d %H:%M} to {end:%Y-%m-%d %H:%M}"
 
 
 def _money(amount: dict[str, Any]) -> str:
