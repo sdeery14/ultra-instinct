@@ -10,9 +10,11 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
+  "alembic>=1.13", # migrations, in batch mode for SQLite
   "jsonschema>=4.23", # validates documents against the contract schemas in schemas/
   "pydantic>=2.9", # typed, validated settings and records
   "pyyaml>=6.0",   # reads config/*.yaml
+  "sqlalchemy>=2.0", # the SQLite system of record (ADR-001)
   "tzdata>=2024.1", # time zone data, for hosts and images that ship none
 ]
 
@@ -90,7 +92,7 @@ known-first-party = [
 # ---------------------------------------------------------------------------
 [tool.mypy]
 python_version = "3.12"
-files = ["src", "scripts", "tests"]
+files = ["src", "scripts", "tests", "migrations"]
 mypy_path = ["scripts"]
 strict = true
 warn_unreachable = true
