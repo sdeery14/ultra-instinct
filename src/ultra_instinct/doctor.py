@@ -5,8 +5,10 @@ Each check reports ``ok``, ``warn`` or ``fail`` with one line of detail. A failu
 run would not work or its briefing could not be delivered. A warning means the run would
 work with something missing: a source that is not there yet, for example.
 
-Nothing here changes anything. It creates no file and no database, makes no model call,
-and prints no credential and no source or model text. It makes two read-only requests
+Nothing here changes anything. It creates no directory and no database, makes no model
+call, and prints no credential and no source or model text. The database is opened
+read-only, so its content and its journal mode stay as they were; SQLite may leave its
+own ``-wal`` and ``-shm`` working files beside a database that uses them. It makes two read-only requests
 to ProjectBudget, the same two a run makes, when ProjectBudget is configured.
 
 A detail names settings, directories, dates and amounts. It never holds the value of an
@@ -15,13 +17,14 @@ which could have one written into it.
 """
 
 import os
+import sqlite3
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import Engine, create_engine, select
 
 from ultra_instinct.briefing import export
 from ultra_instinct.model.budget import current_spend
@@ -103,14 +106,24 @@ def check_data_directory(database_file: Path, access: Access | None = None) -> C
     return Check(name, OK, f"{folder} will be created by the first run")
 
 
-def check_database(path: Path) -> tuple[Check, bool]:
-    """Whether the database is at the current schema. The second value says whether it
-    can be read for the checks that follow."""
+def _read_only(path: Path) -> Engine:
+    """An engine that cannot change the database. The application's own engine sets the
+    journal mode on every connection, which would rewrite a restored snapshot."""
+    address = f"{path.resolve().as_uri()}?mode=ro"
+    return create_engine("sqlite://", creator=lambda: sqlite3.connect(address, uri=True))
+
+
+def check_database(path: Path, access: Access | None = None) -> tuple[Check, bool]:
+    """Whether the database can be written and is at the current schema. The second value
+    says whether it can be read for the checks that follow."""
     if not path.exists():
         return Check("database", OK, f"{path.name} will be created by the first run"), False
     if not path.is_file():
         return Check("database", FAIL, f"{path.name} is not a file"), False
-    engine = database.create_database_engine(path)
+    if not _can(path, os.W_OK, access):
+        # A restored file can belong to another user. A run could read it and not write.
+        return Check("database", FAIL, f"{path.name} cannot be written"), False
+    engine = _read_only(path)
     try:
         current, head = database.current_revision(engine), database.head_revision()
     except Exception as error:
@@ -130,7 +143,7 @@ def check_database(path: Path) -> tuple[Check, bool]:
 def check_last_run(path: Path, now: datetime, timezone: str) -> Check:
     """The latest run, and whether it produced a briefing."""
     runs = schema.runs
-    engine = database.create_database_engine(path)
+    engine = _read_only(path)
     try:
         with database.reading(engine) as connection:
             latest = connection.execute(
@@ -154,7 +167,7 @@ def check_last_run(path: Path, now: datetime, timezone: str) -> Check:
 
 def check_spend(path: Path, settings: Settings, now: datetime) -> Check:
     """This month's model spend against the limit."""
-    engine = database.create_database_engine(path)
+    engine = _read_only(path)
     try:
         spend = current_spend(engine, settings.budget.monthly_limit, now)
     finally:
@@ -292,7 +305,7 @@ def run_checks(
         checks += [check_timezone(settings, now), check_api_key(settings, environ)]
     path = database.database_path(environ.get(database.DATABASE_ENV))
     checks.append(check_data_directory(path, access))
-    database_check, readable = check_database(path)
+    database_check, readable = check_database(path, access)
     checks.append(database_check)
     checks.append(check_export_directory(environ, access))
     checks += [

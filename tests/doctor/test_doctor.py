@@ -6,6 +6,7 @@ fixtures, or fails as told. Nothing reaches a network, and no model is called.
 
 import json
 import os
+import sqlite3
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -314,6 +315,55 @@ def test_a_database_that_is_not_one_is_a_failure(host: Host) -> None:
     host.database.unlink()
     host.database.mkdir()
     assert host.status_of("database") == (FAIL, "ultra_instinct.sqlite3 is not a file")
+
+
+def test_a_database_that_cannot_be_written_is_a_failure(host: Host) -> None:
+    # As after restoring a snapshot that belongs to another user: readable, not writable.
+    host.migrate()
+    a_run(host)
+
+    def read_only(path: Path, mode: int) -> bool:
+        return not (path == host.database and mode & os.W_OK)
+
+    checks = host.checks(access=read_only)
+    assert (checks["database"].status, checks["database"].detail) == (
+        FAIL,
+        "ultra_instinct.sqlite3 cannot be written",
+    )
+    assert checks["data directory"].status == OK
+    assert "last run" not in checks
+
+
+def test_a_restored_snapshot_is_checked_without_being_changed(host: Host) -> None:
+    # A snapshot is kept in DELETE journal mode. Checking it must not switch it to WAL.
+    host.migrate()
+    a_run(host, briefing=BriefingStatus.DEGRADED)
+    a_call(host, "0.25")
+    connection = sqlite3.connect(host.database)
+    assert connection.execute("PRAGMA journal_mode = DELETE").fetchone() == ("delete",)
+    connection.close()
+    before = host.database.read_bytes()
+    assert sorted(path.name for path in host.data.iterdir()) == [host.database.name]
+
+    checks = host.checks()
+    assert checks["database"].status == OK
+    assert checks["last run"].detail.startswith("degraded: daily for 2026-12-14")
+    assert checks["spend"].detail.startswith("0.2500 of 15.00 USD")
+
+    assert host.database.read_bytes() == before
+    assert sorted(path.name for path in host.data.iterdir()) == [host.database.name]
+    connection = sqlite3.connect(host.database)
+    assert connection.execute("PRAGMA journal_mode").fetchone() == ("delete",)
+    connection.close()
+
+
+def test_a_database_in_use_is_checked_without_its_content_changing(host: Host) -> None:
+    host.migrate()
+    a_run(host)
+    before = host.database.read_bytes()
+    checks = host.checks()
+    assert (checks["database"].status, checks["last run"].status) == (OK, OK)
+    assert host.database.read_bytes() == before
 
 
 def test_the_data_directory_must_be_one_that_can_be_written(host: Host) -> None:
