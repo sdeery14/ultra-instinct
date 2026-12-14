@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/sdeery14/ultra-instinct/schemas/synthesis_output.v1.schema.json",
+  "title": "synthesis_output.v1",
+  "description": "What the synthesis model returns (RFC v0.2 section 5.3, ADR-002): cross-domain notes, each typed and each citing the identifiers of the items it rests on. The model writes no identifier of its own, no link and no other field. Everything here is untrusted text until the rules in src/ultra_instinct/validation/ have accepted it. The limits are those of a synthesis note in integrated_briefing.v1.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["notes"],
+  "properties": {
+    "notes": {
+      "description": "At most ten notes. Empty when the model found nothing worth connecting.",
+      "type": "array",
+      "maxItems": 10,
+      "items": {"$ref": "#/$defs/note"}
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "note": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "text", "cites"],
+      "properties": {
+        "kind": {
+          "description": "observation: what the items say. inference: what follows from them. recommendation: what the reader might do.",
+          "enum": ["observation", "inference", "recommendation"]
+        },
+        "text": {
+          "description": "Plain text. It contains nothing that resembles a link; the rules reject it otherwise.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "cites": {
+          "description": "The item_id of each item the note rests on, from the items the model was given.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/identifier"}
+        }
+      }
+    }
+  }
+}
