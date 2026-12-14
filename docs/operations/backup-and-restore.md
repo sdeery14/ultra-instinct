@@ -63,7 +63,7 @@ Restoring is a procedure, not a command, on purpose: nothing in `ultra-instinct`
    ```
 
 4. **Bring the schema up to date.** A snapshot taken before an upgrade is at an older schema revision, which the `backup` command printed when it made it. The migrations in `migrations/` bring it to the current one. There is no command for this step yet: the `run` command (issue 1.15) is where migrating is to be wired in. A snapshot taken by the version you are running needs nothing.
-5. **Check it** with `ultra-instinct doctor` once that command exists (issue 1.16).
+5. **Check it** with `ultra-instinct doctor`.
 6. **Start the timer again.**
 
 What to expect afterwards:
