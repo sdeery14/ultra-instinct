@@ -89,7 +89,10 @@ def _run() -> int:
         try:
             settings = load_settings()
             export_directory = export.export_directory()
-            engine = database.create_database_engine(database.database_path())
+            path = database.database_path()
+            # A new host has no data directory yet; SQLite creates the file, not the folder.
+            path.parent.mkdir(parents=True, exist_ok=True)
+            engine = database.create_database_engine(path)
             before = database.current_revision(engine)
             database.upgrade(engine)
             after = database.current_revision(engine)

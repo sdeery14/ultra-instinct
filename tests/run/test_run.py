@@ -745,6 +745,41 @@ def test_the_command_runs_the_day_and_logs_json_lines(
     assert [line["event"] for line in again] == ["run_already_completed"]
 
 
+def test_the_command_creates_the_default_data_directory_on_a_new_host(
+    host: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # No database is named, so it is `data/ultra_instinct.sqlite3` under the working
+    # directory, and on a new host `data/` does not exist.
+    monkeypatch.delenv(database.DATABASE_ENV)
+    monkeypatch.chdir(host)
+    assert not (host / "data").exists()
+    assert cli.main(["run", "--cadence", "daily"]) == run.EXIT_OK
+    assert capsys.readouterr().err == ""
+    assert (host / database.DEFAULT_DATABASE).is_file()
+    assert read(host / "out" / exporting.LATEST)["status"] == "empty"
+
+
+def test_the_command_creates_a_named_data_directory_that_does_not_exist(
+    host: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv(database.DATABASE_ENV, str(host / "deep" / "er" / "data.sqlite3"))
+    assert cli.main(["run", "--cadence", "daily"]) == run.EXIT_OK
+    assert capsys.readouterr().err == ""
+    assert (host / "deep" / "er" / "data.sqlite3").is_file()
+
+
+def test_the_command_cannot_start_when_the_data_directory_cannot_be_made(
+    host: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (host / "blocked").write_text("a file where a directory is wanted", encoding="utf-8")
+    monkeypatch.setenv(database.DATABASE_ENV, str(host / "blocked" / "data.sqlite3"))
+    assert cli.main(["run", "--cadence", "daily"]) == run.EXIT_FAILED
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith("ultra-instinct run: cannot start: ")
+    assert str(host) not in captured.err  # the kind of error, not a path
+
+
 def test_the_command_cannot_start_without_an_export_directory(
     host: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
