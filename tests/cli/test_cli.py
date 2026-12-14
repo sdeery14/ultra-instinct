@@ -27,14 +27,7 @@ def test_help_exits_zero_and_names_the_commands(capsys: pytest.CaptureFixture[st
     assert "backup" in out
 
 
-def test_doctor_says_it_is_not_implemented_and_exits_non_zero(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    # `run` is implemented now and is tested in tests/run/.
-    assert cli.main(["doctor"]) != 0
-    captured = capsys.readouterr()
-    assert captured.out == ""
-    assert captured.err == "ultra-instinct doctor: not implemented yet\n"
+# `run` is tested in tests/run/ and `doctor` in tests/doctor/.
 
 
 def test_no_command_is_a_usage_error() -> None:

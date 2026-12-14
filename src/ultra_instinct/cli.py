@@ -1,11 +1,14 @@
 """The ``ultra-instinct`` command (ADR-001, decision 1).
 
-``run`` and ``backup`` work. ``doctor`` exists so that a later issue has somewhere to put
-its work, and until then it says it is not implemented and exits non-zero.
+``run`` produces the day's briefing, ``doctor`` checks the host, and ``backup`` writes a
+snapshot of the database.
 
 ``run`` exits 0 when the briefing is ready or empty, or when today's run had already
 completed; 3 when a degraded briefing was written; and 1 when no briefing could be
 written. Its log is JSON lines on standard output.
+
+``doctor`` prints one line per check and exits 1 if any check fails. A warning does not
+change its exit status.
 """
 
 import argparse
@@ -16,7 +19,6 @@ from datetime import UTC, datetime
 from ultra_instinct import __version__
 
 FAILED = 1
-NOT_IMPLEMENTED = 2
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -36,7 +38,15 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     run.add_argument("--cadence", choices=["daily"], required=True, help="daily is the only one")
-    commands.add_parser("doctor", help="check the host and configuration (not implemented yet)")
+    commands.add_parser(
+        "doctor",
+        help="check the host and configuration",
+        description=(
+            "Check the configuration, the database, the directories, each source, the "
+            "last run and the month's spend. One line per check: ok, warn or fail. "
+            "Exit status 1 if any check fails. Changes nothing and calls no model."
+        ),
+    )
     commands.add_parser(
         "backup",
         help="write a checked snapshot of the database and remove the oldest ones",
@@ -71,6 +81,14 @@ def _backup() -> int:
         f"abandoned working files removed: {len(cleared)}\n"
     )
     return 0
+
+
+def _doctor() -> int:
+    from ultra_instinct import doctor
+
+    checks = doctor.run_checks()
+    sys.stdout.write(doctor.render(checks))
+    return FAILED if doctor.worst(checks) == doctor.FAIL else 0
 
 
 def _run() -> int:
@@ -135,8 +153,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _backup()
     if args.command == "run":
         return _run()
-    sys.stderr.write(f"ultra-instinct {args.command}: not implemented yet\n")
-    return NOT_IMPLEMENTED
+    return _doctor()
 
 
 if __name__ == "__main__":
