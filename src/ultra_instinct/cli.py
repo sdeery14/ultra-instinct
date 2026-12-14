@@ -1,7 +1,11 @@
 """The ``ultra-instinct`` command (ADR-001, decision 1).
 
-``backup`` works. ``run`` and ``doctor`` exist so that later issues have somewhere to put
-their work, and until then each says it is not implemented and exits non-zero.
+``run`` and ``backup`` work. ``doctor`` exists so that a later issue has somewhere to put
+its work, and until then it says it is not implemented and exits non-zero.
+
+``run`` exits 0 when the briefing is ready or empty, or when today's run had already
+completed; 3 when a degraded briefing was written; and 1 when no briefing could be
+written. Its log is JSON lines on standard output.
 """
 
 import argparse
@@ -22,7 +26,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"ultra-instinct {__version__}")
     commands = parser.add_subparsers(dest="command", metavar="command", required=True)
-    commands.add_parser("run", help="produce the briefing for one cadence (not implemented yet)")
+    run = commands.add_parser(
+        "run",
+        help="produce the briefing for one cadence",
+        description=(
+            "Produce today's briefing and write it to the directory named by "
+            "ULTRA_INSTINCT_EXPORT. A day that has already completed is not run again. "
+            "Exit status: 0 ready, empty or already done; 3 degraded; 1 failed."
+        ),
+    )
+    run.add_argument("--cadence", choices=["daily"], required=True, help="daily is the only one")
     commands.add_parser("doctor", help="check the host and configuration (not implemented yet)")
     commands.add_parser(
         "backup",
@@ -60,10 +73,68 @@ def _backup() -> int:
     return 0
 
 
+def _run() -> int:
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from ultra_instinct import run
+    from ultra_instinct.briefing import export
+    from ultra_instinct.model.client import sdk_client
+    from ultra_instinct.settings import SettingsError, load_settings
+    from ultra_instinct.sources import ai_briefing, calendar_snapshot, projectbudget
+    from ultra_instinct.storage import database
+
+    log = run.json_log(sys.stdout)
+    engine = None
+    try:
+        try:
+            settings = load_settings()
+            export_directory = export.export_directory()
+            path = database.database_path()
+            # A new host has no data directory yet; SQLite creates the file, not the folder.
+            path.parent.mkdir(parents=True, exist_ok=True)
+            engine = database.create_database_engine(path)
+            before = database.current_revision(engine)
+            database.upgrade(engine)
+            after = database.current_revision(engine)
+            if before != after:
+                log("database_migrated", revision_before=before, revision_after=after)
+        except (SettingsError, export.ExportError, database.StorageError) as error:
+            # These messages name a setting or a file and never quote a value.
+            sys.stderr.write(f"ultra-instinct run: cannot start: {error}\n")
+            return FAILED
+        except (OSError, SQLAlchemyError) as error:
+            sys.stderr.write(f"ultra-instinct run: cannot start: {type(error).__name__}\n")
+            return FAILED
+        url, token = projectbudget.configuration()
+        outcome = run.run_daily(
+            engine=engine,
+            settings=settings,
+            sources=run.Sources(
+                ai_briefing_directory=ai_briefing.export_directory(),
+                calendar_directory=calendar_snapshot.snapshot_directory(),
+                projectbudget_url=url,
+                projectbudget_token=token,
+            ),
+            export_directory=export_directory,
+            log=log,
+            # No screening arm is selected until M2 (RFC section 7.4), so there is no
+            # screener to give. With the real-data setting on and no screener, nothing is
+            # synthesised.
+            screener=None,
+            sdk=lambda: sdk_client(settings),
+        )
+        return outcome.exit_status
+    finally:
+        if engine is not None:
+            engine.dispose()
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "backup":
         return _backup()
+    if args.command == "run":
+        return _run()
     sys.stderr.write(f"ultra-instinct {args.command}: not implemented yet\n")
     return NOT_IMPLEMENTED
 
