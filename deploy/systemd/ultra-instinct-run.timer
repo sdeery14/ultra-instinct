@@ -1,0 +1,16 @@
+# Times are the host's local time. Persistent: a run missed while the host was off
+# happens once at the next boot.
+
+[Unit]
+Description=Ultra Instinct: the daily run at 06:50, repeated at 06:55
+
+[Timer]
+# After AI Briefing's morning export and before the 07:00 email (ADR-001 decision 6).
+# The repeat does nothing when the day is complete, and runs it again when it failed.
+OnCalendar=*-*-* 06:50:00
+OnCalendar=*-*-* 06:55:00
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

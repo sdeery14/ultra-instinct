@@ -1,0 +1,18 @@
+# Started by ultra-instinct-run.timer. One short-lived container, removed when it exits.
+# Installed and enabled by hand: docs/operations/deployment.md.
+
+[Unit]
+Description=Ultra Instinct: the daily run (collect, compose, export)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# One Ultra Instinct job at a time on this host. The run waits up to 5 minutes for a
+# snapshot that is running. If the wait runs out it fails (exit 75), and the failure shows.
+ExecStart=/usr/bin/flock --verbose --timeout 300 --conflict-exit-code 75 /run/lock/ultra-instinct.lock /usr/bin/docker compose --file /etc/ultra-instinct/compose.yaml --env-file /etc/ultra-instinct/ultra-instinct.env run --rm -T ultra-instinct run --cadence daily
+# The command exits 3 when it wrote a degraded briefing: a source was missing, and the
+# briefing says so. That is a completed run, not a failed unit. Exit 1 is a failure.
+SuccessExitStatus=3
+TimeoutStartSec=20min

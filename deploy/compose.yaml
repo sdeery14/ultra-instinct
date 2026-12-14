@@ -1,0 +1,83 @@
+# Ultra Instinct's own Compose project (ADR-001 decisions 2 and 7). Ported from AI Briefing.
+#
+# It is not part of any other stack and shares nothing with one. Nothing here stays
+# running: each job is one short-lived container, started by a host systemd timer with
+# `docker compose run --rm` and removed when it exits.
+#
+# Every host path, the image tag and every credential come from the environment file named
+# on the command line (`--env-file`). This file holds none of them. The guide is
+# docs/operations/deployment.md.
+
+name: ultra-instinct
+
+# What every job has in common. Changing any of these changes what a job may do.
+x-job: &job
+  # Built on the host from a checkout, and tagged with the commit it was built from. Never
+  # `latest`. `localhost/` and `pull_policy: never` mean no registry is ever asked for it.
+  image: localhost/ultra-instinct:${ULTRA_INSTINCT_IMAGE_TAG:?set ULTRA_INSTINCT_IMAGE_TAG to the commit of the image to run}
+  pull_policy: never
+  # The image's own unprivileged user. The directories a job writes belong to this id.
+  user: "10002:10002"
+  read_only: true
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  # Limits, so a job that goes wrong cannot starve the other services on the host. The
+  # memory limit does nothing on a host whose memory cgroup controller is off: see the guide.
+  mem_limit: 512m
+  memswap_limit: 512m
+  cpus: 1.0
+  pids_limit: 128
+  init: true
+  restart: "no"
+  # The only writable place besides the mounts. It is memory, and counts against the limit.
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+
+services:
+  # The jobs: `run --cadence daily` and `doctor`.
+  ultra-instinct:
+    <<: *job
+    environment:
+      ULTRA_INSTINCT_AI_BRIEFING_EXPORT: /sources/ai-briefing
+      ULTRA_INSTINCT_CALENDAR_SNAPSHOT: /sources/calendar
+      # Optional: empty means the source, or the model, is not configured.
+      ULTRA_INSTINCT_PROJECTBUDGET_URL: ${ULTRA_INSTINCT_PROJECTBUDGET_URL:-}
+      ULTRA_INSTINCT_PROJECTBUDGET_TOKEN: ${ULTRA_INSTINCT_PROJECTBUDGET_TOKEN:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      # The database. Read-write.
+      - type: bind
+        source: ${HOST_DATA_DIR:?set HOST_DATA_DIR}
+        target: /data
+      # The integrated briefing. Read-write here; Home Assistant mounts it read-only.
+      - type: bind
+        source: ${HOST_EXPORT_DIR:?set HOST_EXPORT_DIR}
+        target: /export
+      # AI Briefing's export. Read-only here.
+      - type: bind
+        source: ${HOST_AI_BRIEFING_EXPORT_DIR:?set HOST_AI_BRIEFING_EXPORT_DIR}
+        target: /sources/ai-briefing
+        read_only: true
+      # The calendar snapshot, written by Home Assistant. Read-only here.
+      - type: bind
+        source: ${HOST_CALENDAR_SNAPSHOT_DIR:?set HOST_CALENDAR_SNAPSHOT_DIR}
+        target: /sources/calendar
+        read_only: true
+
+  # The nightly snapshot. It needs no network, no credential, no source and no export, so
+  # it has none.
+  backup:
+    <<: *job
+    network_mode: none
+    command: ["backup"]
+    environment:
+      ULTRA_INSTINCT_BACKUP: /backup
+    volumes:
+      - type: bind
+        source: ${HOST_DATA_DIR:?set HOST_DATA_DIR}
+        target: /data
+      - type: bind
+        source: ${HOST_BACKUP_DIR:?set HOST_BACKUP_DIR}
+        target: /backup
