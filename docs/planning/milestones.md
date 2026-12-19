@@ -46,7 +46,7 @@ Steps 0.2 and 0.3 are the first real round: `/round "M0 Foundations"`. Step 0.2 
 | U1 | Calendar access path | Decided in ADR-004: a snapshot file written by Home Assistant. Needs a Home System change (0.4) |
 | U2 | Pi capacity | Enough for M1 on the [host record](../operations/host-record.md). The classifier is measured in M2 |
 | U3 | AI Briefing deployment | Settled: deployed on the Pi and writing a current `latest.json` (host record) |
-| U4 | ProjectBudget reachability | Deployed on the Pi on 2026-12-19, but it listens on the host's loopback address, which a container cannot reach; unavailable until that changes (host record) |
+| U4 | ProjectBudget reachability | Settled on 2026-12-19: deployed on the Pi, published on an address a container can reach, and read with a read-only token (host record) |
 | U5 | Google terms | Not applicable to V1 under ADR-004: Ultra Instinct calls no Google interface |
 | U6 | Provider retention default | Assumed to be the longer figure (ADR-005). Re-checked before M2 |
 
@@ -62,7 +62,7 @@ From the [host record](../operations/host-record.md) and the owner's decisions o
 
 - **Host.** The Raspberry Pi that already runs Home Assistant and AI Briefing. Memory and load are not a constraint for M1.
 - **AI Briefing** is deployed there and writes a current `latest.json`. The owner may move its timers, so the run's start time is chosen in step 1.18, not fitted into today's gap.
-- **ProjectBudget** has been on the Pi since 2026-12-19, reachable from the host only. The adapter is built and tested on synthetic fixtures; in use it reports the source as unavailable until a container can reach ProjectBudget and a read-only token is configured.
+- **ProjectBudget** has been on the Pi since 2026-12-19. Later that day it was published on an address a container can reach and a read-only token was configured; `doctor` reports the source as answering. The adapter is built and tested on synthetic fixtures. No run has read it yet: the first is the scheduled run on 2026-12-20.
 - **Storage.** Since 2026-12-19 the database is on a solid-state drive and the snapshots are on the microSD card. The data directory is a configured path everywhere. The backup command (1.17) exists before the seven-day run.
 - **Container memory limits are enforced** since the owner enabled the memory cgroup controller on 2026-12-19.
 - **The Home System changes** are approved in principle and are the owner's work (1.19).
