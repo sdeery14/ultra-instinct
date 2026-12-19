@@ -1,0 +1,133 @@
+name: Image
+
+# Builds the container image for linux/arm64 (ADR-001 decision 2), checks the Compose
+# file and the systemd units, and runs the jobs once through the Compose file itself.
+#
+# Nothing is pushed anywhere and nothing is deployed. The token is read-only and no secret
+# is used, so this is safe for pull requests from forks. The owner builds the image on the
+# host from a checkout (docs/operations/deployment.md).
+#
+# The job runs on GitHub's arm64 runner, so the image is built and run natively, with no
+# emulation. Only `docker`, `systemd-analyze` and `actions/checkout` are used.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  TAG: ci
+
+jobs:
+  image:
+    name: Image (linux/arm64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build
+        env:
+          REVISION: ${{ github.sha }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          docker build \
+            --label "org.opencontainers.image.revision=${REVISION}" \
+            --label "org.opencontainers.image.source=${SOURCE}" \
+            --label "org.opencontainers.image.licenses=MIT" \
+            --tag "localhost/ultra-instinct:${TAG}" .
+          test "$(docker image inspect "localhost/ultra-instinct:${TAG}" --format '{{.Os}}/{{.Architecture}}')" = "linux/arm64"
+
+      - name: The image holds no data, key or host setting, and does not run as root
+        run: |
+          set -euo pipefail
+          image="localhost/ultra-instinct:${TAG}"
+          test "$(docker run --rm --entrypoint id "${image}" -u)" = "10002"
+          docker run --rm --network none "${image}" --version
+          # As root, and only here, so that every directory can be searched.
+          found="$(docker run --rm --user 0 --network none --entrypoint find "${image}" / -xdev \
+            \( -name '.env' -o -name '*.env' -o -name '*.sqlite3*' -o -name 'latest.json' \) -print)"
+          if [ -n "${found}" ]; then
+            echo "unexpected files in the image:"; echo "${found}"; exit 1
+          fi
+
+      - name: The systemd units pass systemd's own check
+        run: |
+          set -euo pipefail
+          systemd-analyze --version | head -n 1
+          systemd-analyze verify --recursive-errors=no \
+            deploy/systemd/*.service deploy/systemd/*.timer
+
+      # The example environment file with every placeholder filled in for this runner.
+      - name: The Compose file passes Compose's own check
+        run: |
+          set -euo pipefail
+          mkdir -p smoke/data smoke/export smoke/backup smoke/ai-briefing smoke/calendar
+          chmod 0777 smoke/data smoke/export smoke/backup # the container's user is not the runner's
+          sed \
+            -e "s|^ULTRA_INSTINCT_IMAGE_TAG=.*|ULTRA_INSTINCT_IMAGE_TAG=${TAG}|" \
+            -e "s|^HOST_DATA_DIR=.*|HOST_DATA_DIR=${PWD}/smoke/data|" \
+            -e "s|^HOST_EXPORT_DIR=.*|HOST_EXPORT_DIR=${PWD}/smoke/export|" \
+            -e "s|^HOST_BACKUP_DIR=.*|HOST_BACKUP_DIR=${PWD}/smoke/backup|" \
+            -e "s|^HOST_AI_BRIEFING_EXPORT_DIR=.*|HOST_AI_BRIEFING_EXPORT_DIR=${PWD}/smoke/ai-briefing|" \
+            -e "s|^HOST_CALENDAR_SNAPSHOT_DIR=.*|HOST_CALENDAR_SNAPSHOT_DIR=${PWD}/smoke/calendar|" \
+            deploy/ultra-instinct.env.example > smoke/ci.env
+          if grep -n '<' smoke/ci.env | grep -v '^[0-9]*:#'; then
+            echo "a placeholder was not filled in"; exit 1
+          fi
+          docker compose version
+          docker compose --file deploy/compose.yaml --env-file smoke/ci.env config --quiet
+          # A missing required value stops it.
+          if docker compose --file deploy/compose.yaml --env-file /dev/null config --quiet 2>/dev/null; then
+            echo "the Compose file accepted an empty environment"; exit 1
+          fi
+
+      # The jobs as a timer would start them: through the Compose file, so with the
+      # read-only root, no capabilities, the unprivileged user and the mounts it names.
+      # No source has a file, ProjectBudget and the model are not configured, and the
+      # real-data setting is off: the day is a valid, empty briefing, and no request is made.
+      - name: Smoke test through the Compose file
+        run: |
+          set -euo pipefail
+          job() { docker compose --file deploy/compose.yaml --env-file smoke/ci.env run --rm -T "$@"; }
+          job ultra-instinct --version
+          job ultra-instinct doctor | tee smoke/doctor.txt
+          if grep -q '^fail' smoke/doctor.txt; then echo "doctor reported a failure"; exit 1; fi
+          job ultra-instinct run --cadence daily > smoke/run.jsonl
+          job ultra-instinct run --cadence daily > smoke/again.jsonl
+          job ultra-instinct doctor | tee smoke/doctor-after.txt
+          grep -q '^ok    last run' smoke/doctor-after.txt
+          job backup | tee smoke/backup.txt
+          python3 - <<'PY'
+          import json, pathlib
+          lines = [json.loads(line) for line in open("smoke/run.jsonl")]
+          events = [line["event"] for line in lines]
+          assert events[0] == "database_migrated" and events[-1] == "run_completed", events
+          assert lines[-1]["exit_status"] == 0 and lines[-1]["briefing_status"] == "empty", lines[-1]
+          latest = json.load(open("smoke/export/latest.json"))
+          assert latest["schema_version"] == "integrated_briefing.v1", latest
+          assert latest["status"] == "empty", latest
+          again = [json.loads(line)["event"] for line in open("smoke/again.jsonl")]
+          assert again == ["run_already_completed"], again
+          snapshots = list(pathlib.Path("smoke/backup").glob("ultra_instinct-*.sqlite3"))
+          assert len(snapshots) == 1, snapshots
+          print("offline day:", lines[-1]["briefing_id"], latest["status"], "| snapshot:", snapshots[0].name)
+          PY
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Image"
+            echo "Built for \`linux/arm64\` and run once through \`deploy/compose.yaml\`. Nothing was pushed or deployed."
+          } >> "$GITHUB_STEP_SUMMARY"

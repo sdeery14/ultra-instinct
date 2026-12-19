@@ -2,7 +2,7 @@
 
 How the database is backed up, and how to restore it. The decision is [ADR-001](../adr/001-runtime-and-storage.md), decision 8: the pattern is ported from AI Briefing.
 
-**Status:** the `backup` command exists and is tested. Nothing schedules it yet; the timer is part of the deployment issue (1.18). The steps below have been run only in the test suite, on synthetic data, not on the Pi.
+**Status:** the `backup` command exists and is tested. A nightly timer for it is in `deploy/systemd/`; installing it is a step in the [deployment guide](deployment.md). The steps below have been run only in the test suite, on synthetic data, not on the Pi.
 
 ## What a snapshot is
 

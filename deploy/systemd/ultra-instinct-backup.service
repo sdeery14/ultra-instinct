@@ -1,0 +1,14 @@
+# Started by ultra-instinct-backup.timer. One short-lived container, removed when it exits.
+# Installed and enabled by hand: docs/operations/deployment.md.
+
+[Unit]
+Description=Ultra Instinct: nightly snapshot of the database
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+# One Ultra Instinct job at a time on this host. A snapshot waits up to 15 minutes for a
+# running job, and then fails: a night without a snapshot must be noticed, not skipped.
+ExecStart=/usr/bin/flock --verbose --timeout 900 --conflict-exit-code 75 /run/lock/ultra-instinct.lock /usr/bin/docker compose --file /etc/ultra-instinct/compose.yaml --env-file /etc/ultra-instinct/ultra-instinct.env run --rm -T backup
+TimeoutStartSec=30min
