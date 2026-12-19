@@ -72,10 +72,55 @@ Still open on the host:
 - **The calendar snapshot and the email** wait for the Home System changes (issue #33).
 - **The restore test and an off-device copy** of the snapshots have not been done.
 
+## Later on 2026-12-19: the Home System changes and ProjectBudget
+
+The section above records the installation, and its statement that no coding agent accessed the host is true of the installation. It is not true of the rest of the day. That afternoon the owner worked in the Home System repository with a coding agent (Claude Code), and directed it to act on the host over SSH. This section records what that session did, so the earlier statement is not read as covering the whole day.
+
+`AGENTS.md` says an agent never accesses the Raspberry Pi. That rule governs work in this repository. This access came from a Home System session, on the owner's instruction at each step; it is recorded here because it touched Ultra Instinct's installation.
+
+What the agent did to Ultra Instinct's installation:
+
+- Ran `doctor` several times.
+- Started one-off containers from the installed image with a Python entrypoint, to test whether ProjectBudget could be reached from Ultra Instinct's network. They made unauthenticated `GET` requests to ProjectBudget's `/health` and `/api/v1/backlog`.
+- Set `ULTRA_INSTINCT_PROJECTBUDGET_URL` in the environment file, then emptied it again a minute later (see "Found" below).
+- Wrote a script in the owner's home directory that reads a token without echo, writes the address and the token into the environment file together, and runs `doctor`. The owner created the read-only token in ProjectBudget and ran the script. The agent did not see the token; it later read the address and the token's length to confirm both were set.
+- Read file metadata under the export, calendar and AI Briefing export directories: names, permissions, times, each file's status and top-level field names, and the calendar snapshot's window. It did not display an event, a purchase or a story.
+
+It did not change the Compose file, the image, the timers, the units or the database, and it started no run.
+
+What changed on the host:
+
+| Item | Result later on 2026-12-19 |
+|---|---|
+| Home Assistant mounts | The export directory read-only and the calendar directory read-write, added to the Home System's own Compose file |
+| Calendar snapshot | Written by Home Assistant's `write_calendar_snapshot` service; `-rw-r--r--`, owned by root. `doctor` reports it `current` |
+| Home Assistant automations | The snapshot at 06:40 and the integrated briefing email at 07:01, as a second email beside AI Briefing's |
+| Email | Rendered from the day's export without sending (`render`, `accepted`). No real send yet; the first is 07:01 on 2026-12-20 |
+| ProjectBudget's published addresses | The host's loopback address as before, and now also Docker's default bridge address, `172.17.0.1:8000`. Not published on the LAN address |
+| ProjectBudget from an Ultra Instinct container | `/health` 200; `/api/v1/backlog` 401 without a token |
+| `ULTRA_INSTINCT_PROJECTBUDGET_URL` | `http://172.17.0.1:8000` |
+| `ULTRA_INSTINCT_PROJECTBUDGET_TOKEN` | Set: a read-only token the owner created |
+| Environment file | Still `-rw------- root root` |
+| `doctor` | Exit status 0. `ok` for `ai briefing`, `calendar` and `projectbudget`. One warning: the last run, that morning's, was `degraded` |
+
+Found:
+
+- **The host's tailnet name does not resolve inside a container**, so ProjectBudget's HTTPS address could not be used. That is why a second published address was added.
+- **The address without the token is a `doctor` failure.** With only `ULTRA_INSTINCT_PROJECTBUDGET_URL` set, the `projectbudget` line is `fail` (`not_configured`) and `doctor` exits 1; with neither set it is `warn`. The deployment guide's "set both or neither" is exact.
+- **Any container on the host can now reach ProjectBudget's port.** The API still needs a bearer token. ProjectBudget trusts forwarded-request headers from every address, a setting chosen when only the host's own proxy could reach it. That is the Home System's to weigh, and is recorded there.
+
+What this changes in "Still open on the host":
+
+- **ProjectBudget is reachable from a container** and configured. Resolved.
+- **The calendar snapshot** is written. **The email** is in place and has been rendered, not sent. Issue #33's done-when asks that the briefing reaches the owner's inbox; that has not happened yet.
+- **The restore test and an off-device copy** of the snapshots have still not been done.
+
+The first run with all three sources is the scheduled one at 06:50 on 2026-12-20. A completed day is not redone, so the briefing for 2026-12-19 stays `degraded`.
+
 ## What this settles
 
 | RFC uncertainty | Result |
 |---|---|
 | U2, Pi capacity | Enough for the M1 run on this reading. The classifier's memory and time are measured in M2. Notes 1 and 2 were resolved on 2026-12-19 |
 | U3, AI Briefing deployment | Settled: deployed and producing a current `latest.json` |
-| U4, ProjectBudget reachability | Deployed on this host on 2026-12-19 and answering there, but not yet reachable from a container (see above) |
+| U4, ProjectBudget reachability | Settled on 2026-12-19: deployed on this host, reachable from a container at Docker's default bridge address, and read with a read-only token (see above) |
