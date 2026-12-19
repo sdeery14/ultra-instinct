@@ -2,7 +2,7 @@
 
 How to install Ultra Instinct on a Linux host with Docker and systemd, schedule it, upgrade it, roll it back and stop it. Every step is done by hand, by the owner: nothing in this repository deploys anything, and no agent runs any of it. The decisions are in [ADR-001](../adr/001-runtime-and-storage.md) (decisions 2, 6 and 7). The pattern is ported from AI Briefing's deployment.
 
-**Status:** this guide has not been run on the host. The image is built and run once in CI, and the Compose file and the units pass their own syntax checks there. The units, the timings and every step below are untried on the Raspberry Pi until the owner does issue 1.20.
+**Status:** the owner followed steps 1 to 7 on the Raspberry Pi on 2026-12-19, with the database on a second disk; the [host record](host-record.md) has the results. Not yet tried there: a scheduled run (the first is on 2026-12-20), the restore test and the off-device copy in step 8, the Home Assistant connection in step 9, moving the data directory, upgrading and rolling back.
 
 Paths in this guide are examples. Substitute your own, and do not commit real ones.
 
@@ -31,8 +31,8 @@ Nothing stays running. Each job is one container that starts, does its work and 
    ```
 
 2. **The host's time zone is the one in `config/settings.yaml`** (`timezone`). The timers fire in the host's local time and the briefing's day is counted in the configured zone, so the two must agree.
-3. **You know where the data goes.** The host record found one disk, the microSD card. The database can live there to begin with; [moving it](#moving-the-data-directory-to-another-disk) later is a copy and one changed line. Until then the nightly snapshot and an off-device copy matter more: read [backup and restore](backup-and-restore.md).
-4. **You have read [the memory limit](#the-memory-limit-is-not-enforced-yet)** below. It does not block M1.
+3. **You know where the data goes.** Put the database on reliable storage when there is some: on the owner's host it is on a solid-state drive mounted at `/mnt/ssd`, and the paths in step 2 become that disk's. It can also start on a microSD card; [moving it](#moving-the-data-directory-to-another-disk) later is a copy and one changed line, and until then the nightly snapshot and an off-device copy matter more: read [backup and restore](backup-and-restore.md). When the database is on a disk that is mounted after boot, add the `RequiresMountsFor=` drop-in that section describes.
+4. **You have read [the memory limit](#the-memory-limit-needs-the-memory-cgroup-controller)** below. It does not block M1.
 
 ## 2. Create the directories
 
@@ -213,7 +213,7 @@ The log lines hold identifiers, hashes, counts and reason codes, and never item 
 
 ## 8. Backup and the restore test
 
-The backup timer writes a snapshot each night and keeps the newest 14. That is on the same machine, and while everything is on one microSD card it is on the same card, so it is not yet a backup. Following [backup and restore](backup-and-restore.md):
+The backup timer writes a snapshot each night and keeps the newest 14. That is on the same machine, so it is not yet a backup, even when the snapshots are on a different disk from the database. Following [backup and restore](backup-and-restore.md):
 
 1. **Copy snapshots off the device.** The container is given no credentials for a destination. A drop-in keeps your own command out of the repository's unit file:
 
@@ -234,12 +234,12 @@ The backup timer writes a snapshot each night and keeps the newest 14. That is o
 
 Home Assistant's side is in two guides: [writing the calendar snapshot](../integration/calendar-snapshot-producer.md) and [reading the integrated briefing](../integration/integrated-briefing-consumer.md). It mounts the export directory read-only. That work is in the Home System repository, not this one.
 
-## The memory limit is not enforced yet
+## The memory limit needs the memory cgroup controller
 
-The Compose file limits each job to 512 MB, one CPU and 128 processes. **On this host the memory limit does nothing today:** the host record found the kernel's memory cgroup controller switched off, and Docker ignores a container's memory limit without it. This applies to every container on the host, not only this one.
+The Compose file limits each job to 512 MB, one CPU and 128 processes. Docker ignores a container's memory limit when the kernel's memory cgroup controller is switched off, as it was on the owner's host until 2026-12-19. That applies to every container on a host, not only this one.
 
-- **For M1 this is accepted.** A run loads no model and uses little memory.
-- **Before M2**, which loads a classifier, enable it. On Raspberry Pi OS that means adding `cgroup_enable=memory cgroup_memory=1` to the single line in `/boot/firmware/cmdline.txt` and restarting the host. It is a change to the host's boot configuration, so it is the owner's to make.
+- **On the owner's host it is enabled**, and the limit is enforced (host record).
+- **To enable it** on Raspberry Pi OS, add `cgroup_enable=memory cgroup_memory=1` to the single line in `/boot/firmware/cmdline.txt` and restart the host. It is a change to the host's boot configuration, so it is the owner's to make. Do it before M2, which loads a classifier.
 - **To check:** `docker info 2>&1 | grep -i 'memory limit'` prints a warning while the limit is unsupported and nothing once it works.
 
 The CPU and process limits do not depend on that controller.
@@ -280,7 +280,17 @@ The database's location is one line in the environment file, so moving it is a c
 
 7. Keep the old directory until a scheduled run has completed on the new one, then delete it.
 
-If the new disk is not mounted when a job starts, the job finds an empty directory at that path, or none. Mount it by `/etc/fstab` so it is there before Docker starts, and consider `RequiresMountsFor=` in a drop-in for both services.
+If the new disk is not mounted when a job starts, the job finds an empty directory at that path, or none. Mount it by `/etc/fstab` so it is there before Docker starts, and add a drop-in to both services so that a job fails when the disk is missing:
+
+```sh
+for u in run backup; do
+  sudo mkdir -p /etc/systemd/system/ultra-instinct-$u.service.d
+  printf '[Unit]\nRequiresMountsFor=/mnt/ssd\n' | sudo tee /etc/systemd/system/ultra-instinct-$u.service.d/ssd.conf >/dev/null
+done
+sudo systemctl daemon-reload
+```
+
+The owner's host has this drop-in.
 
 ## Upgrading to a new commit
 

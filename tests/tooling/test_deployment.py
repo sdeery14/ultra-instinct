@@ -363,8 +363,11 @@ def test_the_guide_says_what_the_issue_asks_it_to_say() -> None:
     assert "cgroup_enable=memory" in GUIDE
     # How to move the data directory to another disk.
     assert "## Moving the data directory to another disk" in GUIDE
-    # And that none of it has been tried on the host.
-    assert "has not been run on the host" in GUIDE
+    # And what has, and has not, been tried on the host. Until 2026-12-19 this asserted
+    # "has not been run on the host"; the owner then installed it there, so that sentence
+    # would be false. The guide must still say what remains untried.
+    assert "**Status:**" in GUIDE
+    assert "Not yet tried there" in GUIDE
 
 
 def test_the_guide_installs_every_file_under_deploy() -> None:

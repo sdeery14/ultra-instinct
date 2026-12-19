@@ -35,10 +35,47 @@ Other facts: nine containers were running, and three AI Briefing timers are inst
 2. **Container memory limits are not enforced on this host.** The kernel's memory cgroup controller is not enabled, and Docker reports that it has no memory limit support. A container's memory limit (512 MB is ADR-001's starting assumption) is therefore ignored, for Ultra Instinct and for the containers already running. Enabling it is a change to the host's boot configuration and a restart, which is the owner's to make.
 3. **Capacity is not a constraint** on this reading: more than half the memory was available and the host was idle. Only one reading was taken, in mid-morning, after AI Briefing's jobs had finished. A reading while those jobs run has not been taken.
 
+## Changes on 2026-12-19
+
+The table and notes above are the reading of 2026-12-12 and are kept as taken. On 2026-12-19 the owner changed the host and installed Ultra Instinct. As before, no coding agent accessed the host: the owner ran every command and supplied the output.
+
+| Item | Result on 2026-12-19 |
+|---|---|
+| Second disk | A 512 GB SATA solid-state drive in a USB 3 enclosure: one ext4 partition, 445 GB free, mounted at boot from `/etc/fstab` by UUID with `nofail`. It still boots from the microSD card |
+| USB link and driver | 5000 Mbit/s, `uas` |
+| Write test | 1 GB written and synced at 248 MB/s; no USB errors in the kernel log |
+| Power | `throttled=0x0` with the drive attached |
+| Memory cgroup controller | Enabled (`cgroup_enable=memory cgroup_memory=1` on the kernel command line). Docker no longer prints the memory limit warning |
+| After a restart | The drive mounted itself, the controller stayed enabled and the timers kept their schedule |
+| AI Briefing's database | Moved to the solid-state drive. Its export and snapshot directories stay on the microSD card |
+| Ultra Instinct's database | On the solid-state drive |
+| Ultra Instinct's export, snapshot and calendar directories | On the microSD card, so snapshots are on a different disk from the database |
+| ProjectBudget `/health` answers from the Pi | Yes (200), from a container published on the host's loopback address only |
+
+What this changes in the notes:
+
+1. **Note 1 is resolved.** Both databases are on the solid-state drive. Each AI Briefing and Ultra Instinct service has a `RequiresMountsFor=` drop-in for the drive's mount point, so a job fails when the drive is missing and does not write to an empty directory on the card.
+2. **Note 2 is resolved.** Container memory limits are enforced.
+3. **Note 3 stands.** No further memory readings were taken.
+
+Ultra Instinct was installed from commit `e0ec103` following the [deployment guide](deployment.md):
+
+- `doctor` reported no failure, and warnings only for the calendar snapshot (not written yet) and ProjectBudget (not configured).
+- The first run read 15 AI Briefing items, made no model call, and wrote a `degraded` briefing with exit status 3, because two sources were unavailable. It took under a second.
+- A second run the same day did nothing.
+- The snapshot unit, started through systemd, wrote one snapshot.
+- The timers are enabled: the snapshot at 03:40 and the run at 06:50 and 06:55. The first scheduled run is on 2026-12-20.
+
+Still open on the host:
+
+- **ProjectBudget cannot be reached from a container.** It listens on the host's loopback address, which inside a container is the container itself. Until its address is published somewhere a container can reach, and a read-only token is configured, the purchases section says the source is unavailable.
+- **The calendar snapshot and the email** wait for the Home System changes (issue #33).
+- **The restore test and an off-device copy** of the snapshots have not been done.
+
 ## What this settles
 
 | RFC uncertainty | Result |
 |---|---|
-| U2, Pi capacity | Enough for the M1 run on this reading. The classifier's memory and time are measured in M2. Notes 1 and 2 are open |
+| U2, Pi capacity | Enough for the M1 run on this reading. The classifier's memory and time are measured in M2. Notes 1 and 2 were resolved on 2026-12-19 |
 | U3, AI Briefing deployment | Settled: deployed and producing a current `latest.json` |
-| U4, ProjectBudget reachability | Not reachable. The owner will deploy it on this host before it is integrated |
+| U4, ProjectBudget reachability | Deployed on this host on 2026-12-19 and answering there, but not yet reachable from a container (see above) |
