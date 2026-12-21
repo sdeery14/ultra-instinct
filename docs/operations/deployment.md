@@ -2,7 +2,7 @@
 
 How to install Ultra Instinct on a Linux host with Docker and systemd, schedule it, upgrade it, roll it back and stop it. Every step is done by hand, by the owner: nothing in this repository deploys anything, and no agent runs any of it. The decisions are in [ADR-001](../adr/001-runtime-and-storage.md) (decisions 2, 6 and 7). The pattern is ported from AI Briefing's deployment.
 
-**Status:** the owner followed steps 1 to 7 on the Raspberry Pi on 2026-12-19, with the database on a second disk; the [host record](host-record.md) has the results. Not yet tried there: a scheduled run (the first is on 2026-12-20), the restore test and the off-device copy in step 8, the Home Assistant connection in step 9, moving the data directory, upgrading and rolling back.
+**Status:** the owner followed steps 1 to 7 on the Raspberry Pi on 2026-12-19, with the database on a second disk; the [host record](host-record.md) has the results. Later that day ProjectBudget was configured and Home Assistant was connected (step 9): it writes the calendar snapshot and has rendered the briefing, without sending it. Not yet tried there: a scheduled run (the first is on 2026-12-20), a sent email, the restore test and the off-device copy in step 8, moving the data directory, upgrading and rolling back.
 
 Paths in this guide are examples. Substitute your own, and do not commit real ones.
 
