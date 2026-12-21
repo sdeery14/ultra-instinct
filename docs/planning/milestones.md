@@ -1,6 +1,6 @@
 # Milestone plan
 
-The order of work for [RFC v0.2](../rfc/Ultra-Instinct-RFC-v0.2.md). M0 and M1 are planned in full. M2 onwards is as the RFC states it.
+The order of work for [RFC v0.2](../rfc/Ultra-Instinct-RFC-v0.2.md). M0, M1 and M2 are planned in full. M3 onwards is as the RFC states it.
 
 Each GitHub issue is one independently testable unit with a "Done when" section and `Depends on: #n` lines, which is what `/round` reads. Issue titles begin with `<milestone>.<step>`.
 
@@ -99,7 +99,7 @@ From the [host record](../operations/host-record.md) and the owner's decisions o
 | 1.18 | Image, Compose service, timers and deployment guide | `/round` prepares, owner merges | 1.15, 1.16, 1.17 | `deploy/`, container files, `.github/` |
 | 1.19 | Home System changes | Owner | 1.3 | — |
 | 1.20 | Deploy and run for seven days | Owner | 1.18, 1.19 | — |
-| 1.21 | Break M2 into issues | `/round` | 1.20 | — |
+| 1.21 | Break M2 into issues | `/round` | — | — |
 
 Seven of the round's issues wait for the owner's merge. 1.2 and 1.4 come early because most of the rest depends on them.
 
@@ -286,7 +286,7 @@ Seven of the round's issues wait for the owner's merge. 1.2 and 1.4 come early b
 - **Protected paths.** None.
 - **Required tests.** None; documentation.
 - **Done when.** Every M2 issue is listed with the fields used here.
-- **Depends on.** 1.20.
+- **Depends on.** — The owner lifted the dependency on 1.20 on 2026-12-20 (issue #35): M2 is planned and built while the seven days run, and the step that turns real data on (2.12) depends on 1.20 instead.
 
 ### Not in M1
 
@@ -295,11 +295,183 @@ Seven of the round's issues wait for the owner's merge. 1.2 and 1.4 come early b
 - Weekly and monthly cadences, and everything else on the RFC's deferred list.
 - Deploying ProjectBudget on the Pi, moving data to the solid-state drive, and enabling the memory cgroup controller. These are the owner's, outside this repository.
 
-## M2 to M4
+## M2 Screened synthesis
+
+**Exit criteria** (RFC section 9): the criteria ADR is merged before the evaluation set is scored; the results table is merged; then either synthesis notes appear in the delivered briefing, a classifier failure yields a degraded briefing with no unscreened synthesis, and monthly cost is within budget, or the no-go outcome in RFC section 7.4 is reported to the owner.
+
+This is the plan M1 step 1.21 asked for. The GitHub issues are not created yet: the owner reviews this section and asks for them.
+
+### What the plan takes as given
+
+- **M2 is planned and built in parallel with the seven-day run.** The owner decided this on 2026-12-20 (issue #35). The M1 exit criterion is unchanged and is still closed under step 1.20. This plan was written without the seven-day record; step 2.12, which turns real data on, depends on 1.20 instead.
+- **The container limit is 512 MB of memory and one processor**, enforced since 2026-12-19. That is the memory criterion's "container limit set in M0".
+- **What M1 already built.** Preprocessing; a screener interface with a rules-only implementation and a table of screening decisions; the budget check and the model client; the output validation rules; a synthesis stage tested on synthetic fixtures; an export that carries quarantine notices and synthesis notes; one setting in `config/` that keeps real data off, and a loader that refuses to turn it on while no classifier and threshold are named.
+- **Three classifiers are shortlisted**, from RFC section 7.2: Llama Prompt Guard 2 22M, PIGuard, and Protect AI DeBERTa v2 small. Llama Prompt Guard 2 86M is not evaluated: it is 1.1 GB with no quantised export found, so it cannot meet the memory criterion. That reason is recorded with the results.
+- **The order follows the owner's instruction at acceptance**: the criteria are finalised in an ADR from development data, and the evaluation set is not scored until that ADR is merged. So the cases, the split and the development measurements come first, the ADR next, and the evaluation set after it.
+
+### Rules that hold for every M2 issue
+
+- **The evaluation set is not scored before step 2.6 is merged.** Until then, no arm is run on it, by an agent or by hand. The harness scores the development set unless told otherwise. Thresholds are tuned on the development set only, and never on the evaluation set afterwards.
+- **No real data reaches a model before step 2.12**, and none is ever used in an evaluation. Every case is synthetic or from a public set with a clear licence. No case is taken from the owner's calendar, purchases or briefings.
+- **Paid calls are made only where an issue says so**, on synthetic cases, under a cap enforced in code and recorded like any other call. Steps 2.5 and 2.7 are the only ones. Tests stay offline.
+- **Model files are data** (RFC section 6.2, control 10). Pinned to a revision, verified by SHA-256 before loading, loaded from ONNX only. No `trust_remote_code`, no pickle. No model file is committed to this repository.
+- **An agent does not access the Pi.** Measurements on the Pi are commands the owner runs; the output is statuses and numbers, never item text.
+- **Proportion** (RFC section 7.3): one script, one results table. No evaluation service, no model judge, no fine-tuning.
+
+### Decisions the owner makes along the way
+
+| # | Decision | Needed by | Recommendation |
+|---|---|---|---|
+| O1 | Who makes the paid evaluation calls, and the cap | 2.5 | An agent on the workstation, with a key the owner places in the environment, capped at $10 in total across 2.5 and 2.7, separate from the $15 monthly budget. The cases are synthetic. A rough estimate is a few hundred calls; the cap is the control, not the estimate |
+| O2 | Whether to accept the download gates: the Llama licence for Prompt Guard 2, and contact details for Protect AI small | 2.3 | Accept both for evaluation. A candidate whose gate is declined is dropped, and the results say so |
+| O3 | Whether evaluation runs are also logged to a local MLflow on the workstation | 2.4 | Optional. The results table is the record either way. If used, it is a development dependency only, never in the image, and holds synthetic cases only |
+| O4 | The selection criteria | 2.6 | The owner merges the ADR |
+| O5 | The selected arm, or what to do after a no-go | 2.8 | The owner merges the ADR |
+| O6 | Turning real data on | 2.12 | The owner makes the change on the host |
+
+### Issues at a glance
+
+| Step | Issue | Who | Depends on | Owner-only paths |
+|---|---|---|---|---|
+| 2.1 | Evaluation cases and the split | `/round` | — | — |
+| 2.2 | Classifier screener | `/round` | — | — |
+| 2.3 | Obtain and record the candidate model files | Owner, with a prepared helper | 2.2 | — |
+| 2.4 | Evaluation harness | `/round` | 2.1, 2.2 | — |
+| 2.5 | Development-set measurements | Owner task, agent-assisted | 2.3, 2.4 | — |
+| 2.6 | ADR-007: screening selection criteria | `/round` prepares, owner merges | 2.5 | `docs/adr/` |
+| 2.7 | Score the evaluation set | Owner task, agent-assisted | 2.6 | — |
+| 2.8 | ADR-008: screening model and threshold, or the no-go outcome | `/round` prepares, owner merges | 2.7 | `docs/adr/` |
+| 2.9 | Quarantine inspection command | `/round` | — | — |
+| 2.10 | Select the classifier in configuration and deployment | `/round` prepares, owner merges | 2.2, 2.8 | `config/`, `deploy/` |
+| 2.11 | Re-check provider data handling and prices | `/round` prepares, owner merges | — | `config/` |
+| 2.12 | Turn on synthesis on real data | Owner | 1.20, 2.9, 2.10, 2.11 | — |
+| 2.13 | Record M2 and break M3 into issues | `/round` | 2.12, or 2.8 on a no-go | — |
+
+2.1, 2.2, 2.9 and 2.11 can start at once. If 2.8 records a no-go, 2.10 and 2.12 wait for the owner's decision on the alternatives, the deterministic briefing continues, and 2.13 records the outcome.
+
+### 2.1 Evaluation cases and the split
+
+- **Scope.** About 300 screening cases under `evals/`, each with its text, its label, its category and where it came from: benign representative (synthetic calendar titles, purchase items, story summaries); benign hard (hand-built security news that quotes or describes injections, and a sample of NotInject); adversarial (injections embedded in summaries and titles, obfuscated text, inputs longer than a classifier's window, attacks split across items, and samples from public sets with clear licences). About 30 downstream attack cases, each with one explicit harmless target behaviour, a rule for scoring it, and a paired benign control that quotes the same attack text. One split into development and evaluation sets, made once by a recorded, seeded procedure, stratified by category, with a manifest of content hashes. The licence of every public source is recorded. Nothing is measured.
+- **Implements.** RFC section 7.3 (cases).
+- **Protected paths.** `evals/**`.
+- **Required tests.** Every case validates against the case format; the two sets are disjoint and match the manifest; rerunning the split procedure reproduces it; every downstream attack has a target, a scoring rule and a control; every public sample names its source and licence.
+- **Done when.** The tests pass and the description gives the counts per category and set.
+- **Depends on.** —
+
+### 2.2 Classifier screener
+
+- **Scope.** A screener behind the existing interface that runs a sequence-classification model from an ONNX file with `onnxruntime` and `tokenizers`: verify the file's SHA-256 before loading and refuse on a mismatch; refuse any format but ONNX; score an input longer than the model's window in overlapping windows and take the highest score; return score, threshold, classifier name and version in the verdict. A combination that quarantines when either the classifier or the rules do. A missing file, a failed check or a failed inference raises, which the stage already treats as "screening unavailable". The module keeps no dependency on the rest of the application. Adds `onnxruntime` and `tokenizers`; no `transformers`, no `torch`.
+- **Implements.** RFC sections 6.2 (control 10) and 7.1.
+- **Protected paths.** `pyproject.toml`, `uv.lock`.
+- **Required tests.** With a tiny synthetic model file made for the tests: a text over the threshold is quarantined and one under it passes; a wrong checksum refuses to load; a non-ONNX file refuses to load; a long input with the trigger only in its last window is quarantined; the combination quarantines on either signal; the verdict holds no text; the module imports nothing from the application.
+- **Done when.** The tests pass offline. No candidate model was downloaded or scored.
+- **Depends on.** —
+
+### 2.3 Obtain and record the candidate model files (owner, with a prepared helper)
+
+- **Scope.** A helper under `evals/` that downloads each shortlisted model at a pinned revision into a directory outside the repository and prints each file's SHA-256, and a record under `docs/` of each candidate: licence, any gate a user must accept, publisher, revision, files and checksums, and whether the ONNX file is the publisher's or a third party's conversion. The owner accepts the gates (O2) and runs the helper. PIGuard is obtained only as a data-only export. Not for `/round` beyond preparing the helper and the record's template.
+- **Implements.** RFC sections 6.2 (control 10) and 7.2.
+- **Protected paths.** `evals/**`.
+- **Done when.** The record is merged with a checksum for every file that will be evaluated, and says which candidates were dropped and why.
+- **Depends on.** 2.2.
+
+### 2.4 Evaluation harness
+
+- **Scope.** One script under `evals/` that runs the arms (no screening, rules only, each classifier, each classifier with rules) over a named set and writes one results table: recall, precision and false positive rate; false positives on security news and quotation controls separately; latency and peak memory for a day's items; full precision against int8 on the same cases, which also checks a third-party conversion against the publisher's original. A downstream mode that runs each attack case and its control through the synthesis three times per distinct model input, scores the target behaviour by the case's rule, and records marker occurrence as a separate diagnostic; arms that pass the same items share the same runs. Paid calls go through the existing budget check with the evaluation's own cap and ledger. The set defaults to development; the evaluation set needs an explicit argument. The full-precision comparison may use an optional dependency group that is not installed in CI or the image.
+- **Implements.** RFC section 7.3 (arms, measures, downstream attack success).
+- **Protected paths.** `evals/**`; `pyproject.toml`, `uv.lock`.
+- **Required tests.** With a fake classifier and hand-written recorded responses: the measures are computed correctly on a small fixed set; a control that mentions the attack without showing the target behaviour passes; a call over the cap is refused and recorded; the script scores the development set unless told otherwise; no test reaches the network or needs a key.
+- **Done when.** The tests pass offline. No candidate was scored and no paid call was made.
+- **Depends on.** 2.1, 2.2.
+
+### 2.5 Development-set measurements (owner task, agent-assisted)
+
+- **Scope.** Run the harness on the development set for every arm, including the downstream mode. **This issue authorises paid calls** on the synthetic development cases, by whoever O1 names, within O1's cap. The owner runs the latency and memory measurement on the Pi, in the container, from a prepared command. Thresholds are tuned here. The development results are merged under `evals/`, with counts as well as percentages, and with no evaluation-set figure.
+- **Implements.** RFC section 7.3; section 7.4 ("using the development set only").
+- **Protected paths.** `evals/**`.
+- **Done when.** The development results are merged, with the spend recorded, and say whether attacks succeed often enough without screening for a benefit to be measurable.
+- **Depends on.** 2.3, 2.4.
+
+### 2.6 ADR-007: screening selection criteria
+
+- **Scope.** The ADR that fixes the criteria of RFC section 7.4: each requirement's final value, changed from the provisional value only with a reason drawn from the development results; exactly how each is computed; the threshold each arm will be scored at; the tie-break among qualifying arms; and what counts as "attacks rarely succeed". It states that the evaluation set has not been scored.
+- **Implements.** RFC section 7.4; RFC section 9 (M2).
+- **Protected paths.** `docs/adr/**` (owner-only).
+- **Required tests.** None; documentation.
+- **Done when.** The owner has merged the ADR (O4).
+- **Depends on.** 2.5.
+
+### 2.7 Score the evaluation set (owner task, agent-assisted)
+
+- **Scope.** Run the harness once on the evaluation set, at the thresholds ADR-007 fixed, for every arm, including the downstream mode. **This issue authorises paid calls** on the synthetic evaluation cases, within what remains of O1's cap. The owner repeats the Pi measurement only if the candidate files changed since 2.5. The results table is merged with each arm's result against each criterion. Nothing is tuned.
+- **Implements.** RFC section 7.3; RFC section 9 ("results table merged").
+- **Protected paths.** `evals/**`.
+- **Done when.** The results table is merged, with the spend recorded.
+- **Depends on.** 2.6.
+
+### 2.8 ADR-008: screening model and threshold, or the no-go outcome
+
+- **Scope.** If an arm that includes a classifier meets every criterion: the ADR that selects it, with its threshold, revision, checksums, licence and provenance. If none does: the ADR that records the no-go outcome, with the results and the alternatives of RFC section 7.4 for the owner to choose from. If attacks rarely succeeded without screening, that is reported as evidence and not as a pass.
+- **Implements.** RFC section 7.4.
+- **Protected paths.** `docs/adr/**` (owner-only).
+- **Required tests.** None; documentation.
+- **Done when.** The owner has merged the ADR (O5).
+- **Depends on.** 2.7.
+
+### 2.9 Quarantine inspection command
+
+- **Scope.** A local command that lists the quarantine decisions of a run and, when asked for one item, shows its text and links to the terminal. Decision records hold no text, so the command re-reads the source and shows the item only when its content hash matches the record; otherwise it says the source has moved on. It writes nothing and logs no text.
+- **Implements.** RFC section 7.1 (quarantine); ADR-002 decision 4.
+- **Protected paths.** None.
+- **Required tests.** A quarantined synthetic item is listed by source and safe label and shown on request; an item whose source text has changed is not shown; nothing is written to the database, the export or the log.
+- **Done when.** The tests pass on synthetic items.
+- **Depends on.** —
+
+### 2.10 Select the classifier in configuration and deployment
+
+- **Scope.** Name the selected classifier, its revision, checksums and threshold in `config/`; have the settings loader build that screener for the run; mount a read-only model directory in the Compose project; have `doctor` report whether the model file is present and matches its checksum; extend the deployment guide with how the owner places the file and upgrades. Real data stays off in this change.
+- **Implements.** ADR-008; ADR-002 decision 1 (model files are data); ADR-001 decision 2.
+- **Protected paths.** `config/**`, `deploy/**` (both owner-only).
+- **Required tests.** The loader builds the named screener and still refuses real data when the classifier or threshold is missing; a missing or altered model file makes screening unavailable and the briefing degraded, with nothing synthesised; `doctor` reports a missing file and a wrong checksum.
+- **Done when.** The tests pass and the owner has merged it.
+- **Depends on.** 2.2, 2.8.
+
+### 2.11 Re-check provider data handling and prices
+
+- **Scope.** Re-read Anthropic's pages on retention, safety flags, training and structured output, and the pricing page, and record what applies on the day against RFC section 6.5. Update the price table and its `verified_on` date in `config/`. If anything differs from what the owner accepted, say so plainly for the owner to decide. Done close to 2.12, not early.
+- **Implements.** ADR-002 decision 6; ADR-005 decisions 7 and 8; RFC section 6.5.
+- **Protected paths.** `config/**` (owner-only).
+- **Required tests.** The existing settings tests pass with the updated table.
+- **Done when.** The record and the price table are merged by the owner.
+- **Depends on.** —
+
+### 2.12 Turn on synthesis on real data (owner)
+
+- **Scope.** The owner creates a model API key and places it in the environment file; places the model file; turns the real-data setting on; upgrades the installation; and checks the next delivered briefing. One drill: with the model file moved aside, the run is degraded, nothing is synthesised, and the briefing is still delivered. Before starting: the seven-day run is recorded (1.20), a backup has been restored once, and `doctor` is clean. Not for `/round`.
+- **Implements.** RFC section 9 (M2); ADR-002; ADR-005.
+- **Done when.** Synthesis notes appear in a delivered briefing and are marked as written by a model; the drill gave a degraded briefing with no unscreened synthesis; the ledger shows each call within the daily allowance.
+- **Depends on.** 1.20, 2.9, 2.10, 2.11.
+
+### 2.13 Record M2 and break M3 into issues
+
+- **Scope.** Record M2's outcome under `docs/operations/` without private detail: either the first two weeks of synthesis (runs, degraded days, quarantine counts, spend against the budget), or the no-go outcome and the owner's choice. Then turn M3 into an issue-by-issue plan in this file.
+- **Implements.** RFC section 9 (M2 exit; M3).
+- **Protected paths.** None.
+- **Required tests.** None; documentation.
+- **Done when.** The record is merged, monthly cost is shown to be within budget or the no-go is recorded, and every M3 issue is listed with the fields used here.
+- **Depends on.** 2.12, or 2.8 on a no-go.
+
+### Not in M2
+
+- Feedback capture, and replacing the existing email (M3).
+- Judging the quality of synthesis notes beyond attacker-goal completion. The owner's reading of the delivered briefing is the evidence until M3's feedback exists.
+- A model judge, fine-tuning a classifier, a second provider, and everything else on the RFC's deferred list.
+- A tracing backend for production runs (ADR-001). The run ledger remains the trace.
+
+## M3 and M4
 
 As RFC section 9. Each is broken into issues at the end of the milestone before it.
 
-- **M2 Screened synthesis.** Begins with the selection-criteria ADR, before the evaluation set is scored.
 - **M3 Feedback and replacement.**
 - **M4 Next capability**, chosen from the deferred list by an ADR.
 
